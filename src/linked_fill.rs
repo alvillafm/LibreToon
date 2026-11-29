@@ -223,6 +223,12 @@ pub(crate) fn refresh(marks: &mut SharedVec<Mark>) -> usize {
         }
         let mut shape = shapes.remove(0);
         shape.style = fill.style.clone();
+        if fill.stroke {
+            shape.stroke = true;
+            shape.color = fill.color;
+            shape.width = fill.width;
+            shape.width_profile = fill.width_profile.clone();
+        }
         let mut next = link.clone();
         next.seed = [seed.x, seed.y];
         next.bounds = [[bounds.min.x, bounds.min.y], [bounds.max.x, bounds.max.y]];
@@ -377,6 +383,29 @@ mod tests {
                 }
             }
         }
+    }
+    #[test]
+    fn a_stroke_added_to_a_linked_fill_survives_boundary_updates() {
+        let mut marks = drawing();
+        marks[0].stroke = true;
+        marks[0].color = [200, 30, 40, 255];
+        marks[0].width = 7.;
+        marks[0].width_profile = vec![
+            crate::width::WidthStop { t: 0., width: 0.5 },
+            crate::width::WidthStop { t: 1., width: 1. },
+        ]
+        .into();
+        let profile = marks[0].width_profile.clone();
+        widen(&mut marks);
+        assert_eq!(refresh(&mut marks), 0);
+        assert!(marks[0].stroke);
+        assert_eq!(marks[0].color, [200, 30, 40, 255]);
+        assert_eq!(marks[0].width, 7.);
+        assert!(marks[0].width_profile == profile);
+        assert!(crate::vector::contains_fill(
+            &marks[0],
+            Pos2::new(140., 50.)
+        ));
     }
     #[test]
     fn linked_bucket_follows_multiple_outlines_and_round_trips() {

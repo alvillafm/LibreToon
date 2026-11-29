@@ -180,40 +180,54 @@ fn controls(ui: &mut egui::Ui, radii: &mut [f32; 4], linked: &mut bool, max: f32
             changed = true;
         }
     });
-    if *linked {
-        if ui
-            .add(
-                egui::Slider::new(&mut radii[0], 0. ..=max)
-                    .text(tr("Corner radius"))
-                    .suffix(" px"),
-            )
-            .changed()
-        {
-            *radii = [radii[0]; 4];
-            changed = true;
-        }
-    } else {
-        egui::Grid::new("corner-radii")
-            .num_columns(2)
-            .show(ui, |ui| {
-                for (radius, label) in
-                    radii
-                        .iter_mut()
-                        .zip(["Top left", "Top right", "Bottom right", "Bottom left"])
-                {
-                    ui.label(tr(label));
-                    changed |= ui
-                        .add(
-                            egui::DragValue::new(radius)
-                                .range(0. ..=max)
-                                .speed(0.5)
-                                .suffix(" px"),
-                        )
-                        .changed();
+    egui::Grid::new("corner-radii")
+        .num_columns(2)
+        .spacing([18., 6.])
+        .show(ui, |ui| {
+            for (cell, index) in [0usize, 1, 3, 2].into_iter().enumerate() {
+                ui.push_id(index, |ui| {
+                    ui.horizontal(|ui| {
+                        let (rect, response) =
+                            ui.allocate_exact_size(Vec2::splat(20.), egui::Sense::hover());
+                        design::draw(
+                            ui.painter(),
+                            rect,
+                            Icon::Corner(index as u8),
+                            crate::themes::accent(),
+                        );
+                        response.on_hover_text(tr([
+                            "Top left",
+                            "Top right",
+                            "Bottom right",
+                            "Bottom left",
+                        ][index]));
+                        let response = ui
+                            .add_sized(
+                                [76., 24.],
+                                egui::DragValue::new(&mut radii[index])
+                                    .range(0. ..=max)
+                                    .speed(0.5)
+                                    .suffix(" px"),
+                            )
+                            .on_hover_text(tr([
+                                "Top left",
+                                "Top right",
+                                "Bottom right",
+                                "Bottom left",
+                            ][index]));
+                        if response.changed() {
+                            if *linked {
+                                *radii = [radii[index]; 4];
+                            }
+                            changed = true;
+                        }
+                    })
+                });
+                if cell % 2 == 1 {
                     ui.end_row();
                 }
-            });
-    }
+            }
+        });
     changed
 }
 type Selection = Vec<(usize, usize, Primitive, Mark)>;

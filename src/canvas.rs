@@ -130,6 +130,33 @@ pub struct View {
     pub angle: f32,
     pub stage_center: Pos2,
 }
+fn shape_drag_endpoints(
+    tool: Tool,
+    anchor: Pos2,
+    pointer: Pos2,
+    proportional: bool,
+    centered: bool,
+) -> (Pos2, Pos2) {
+    let mut delta = pointer - anchor;
+    if proportional {
+        if tool == Tool::Line {
+            let angle =
+                (delta.angle() / std::f32::consts::FRAC_PI_4).round() * std::f32::consts::FRAC_PI_4;
+            delta = Vec2::angled(angle) * delta.length();
+        } else {
+            let side = delta.x.abs().max(delta.y.abs());
+            delta = Vec2::new(
+                if delta.x < 0. { -side } else { side },
+                if delta.y < 0. { -side } else { side },
+            );
+        }
+    }
+    (
+        if centered { anchor - delta } else { anchor },
+        anchor + delta,
+    )
+}
+
 pub fn rotate(v: Vec2, a: f32) -> Vec2 {
     let (s, c) = a.sin_cos();
     Vec2::new(c * v.x - s * v.y, s * v.x + c * v.y)
@@ -206,7 +233,33 @@ enum Drag {
     },
     Width(WidthDrag),
 }
+#[derive(Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum ScrollMode {
+    #[default]
+    Auto,
+    Pan,
+    Zoom,
+}
+impl ScrollMode {
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Self::Auto => "Automatic (touchpad / mouse)",
+            Self::Pan => "Pan",
+            Self::Zoom => "Zoom",
+        }
+    }
+    fn pans(self, precision: bool) -> bool {
+        match self {
+            Self::Auto => precision,
+            Self::Pan => true,
+            Self::Zoom => false,
+        }
+    }
+}
+
 pub struct Canvas {
+    pub(crate) nudge: Option<crate::keyboard_edit::Nudge>,
     pub(crate) raster_stroke: Option<crate::raster::Stroke>,
     pub zoom: f32,
     pub actual_scale: f32,
@@ -224,6 +277,7 @@ pub struct Canvas {
     pub(crate) node_selected: Vec<crate::node_edit::Id>,
     cache: crate::paint::RenderCache,
     stage_size: Vec2,
+    precision_scroll: bool,
     polygon_selection: Vec<Pos2>,
     polygon_add: bool,
 }
@@ -231,6 +285,7 @@ impl Default for Canvas {
     fn default() -> Self {
         Self {
             raster_stroke: None,
+            nudge: None,
             zoom: 1.,
             actual_scale: 1.,
             pan: Vec2::ZERO,
@@ -247,6 +302,7 @@ impl Default for Canvas {
             node_selected: Vec::new(),
             cache: Default::default(),
             stage_size: Vec2::new(960., 540.),
+            precision_scroll: false,
             polygon_selection: vec![],
             polygon_add: false,
         }
@@ -262,6 +318,7 @@ impl Canvas {
         }
     }
     pub fn clear_selection(&mut self) {
+        self.nudge = None;
         self.polygon_selection.clear();
         self.selected.clear();
         self.partial.clear();
@@ -621,15 +678,39 @@ impl Editor {
         let painter = painter.with_clip_rect(area);
         if response.contains_pointer()
             && state.drag.is_none()
-            && let Some((screen, scroll)) = ui.input(|i| {
+            && let Some((screen, scroll, source, zoom_delta)) = ui.input(|i| {
                 let screen = i.pointer.hover_pos()?;
-                let scroll = i.smooth_scroll_delta().y;
-                (area.contains(screen) && scroll != 0. && !i.pointer.primary_down())
-                    .then_some((screen, scroll))
+                if !area.contains(screen) || i.pointer.primary_down() {
+                    return None;
+                }
+                let source = i.events.iter().rev().find_map(|event| {
+                    if let egui::Event::MouseWheel { unit, source, .. } = event {
+                        Some(
+                            matches!(
+                                source,
+                                egui::MouseWheelSource::Trackpad | egui::MouseWheelSource::Momentum
+                            ) || *source == egui::MouseWheelSource::Unknown
+                                && *unit == egui::MouseWheelUnit::Point,
+                        )
+                    } else {
+                        None
+                    }
+                });
+                Some((screen, i.smooth_scroll_delta(), source, i.zoom_delta()))
             })
         {
-            let zoom = (state.zoom * (scroll * 0.0025).exp()).clamp(0.08, 24.);
-            self.zoom_canvas_at(&mut state, area, screen, zoom);
+            if let Some(precision) = source {
+                state.precision_scroll = precision;
+            }
+            if zoom_delta.is_finite() && zoom_delta > 0. && (zoom_delta - 1.).abs() > f32::EPSILON {
+                let zoom = (state.zoom * zoom_delta).clamp(0.08, 24.);
+                self.zoom_canvas_at(&mut state, area, screen, zoom);
+            } else if self.studio.prefs.canvas_scroll.pans(state.precision_scroll) {
+                state.pan += scroll;
+            } else if scroll.y != 0. {
+                let zoom = (state.zoom * (scroll.y * 0.0025).exp()).clamp(0.08, 24.);
+                self.zoom_canvas_at(&mut state, area, screen, zoom);
+            }
         }
         let stage_view = state.view(area);
         let mut view = self.canvas_edit_view(stage_view);
@@ -1243,6 +1324,7 @@ impl Editor {
                 });
             } else if !self.playing
                 && tool == Tool::Select
+                && !command
                 && selected_node_hit(self, &state, world, view)
             {
                 self.start_node_drag(&mut state, world, view, alt, shift);
@@ -1329,7 +1411,7 @@ impl Editor {
                     Tool::Rectangle | Tool::Ellipse | Tool::Polygon | Tool::Line
                 ) {
                     self.prepare_snapping(&[]);
-                    self.snap_point(world, view, alt)
+                    self.snap_point(world, view, command)
                 } else {
                     world
                 };
@@ -1819,7 +1901,7 @@ impl Editor {
                         *tool,
                         Tool::Rectangle | Tool::Line | Tool::Ellipse | Tool::Polygon
                     ) {
-                        self.snap_point(world, view, alt)
+                        self.snap_point(world, view, command)
                     } else {
                         world
                     };
@@ -1828,23 +1910,13 @@ impl Editor {
                             *tool,
                             Tool::Line | Tool::Ellipse | Tool::Polygon | Tool::Rectangle
                         ) {
-                            let a = smoother.last();
-                            let mut b = shape_world;
-                            if shift {
-                                let delta = b - a;
-                                if *tool == Tool::Line {
-                                    let angle = (delta.angle() / std::f32::consts::FRAC_PI_4)
-                                        .round()
-                                        * std::f32::consts::FRAC_PI_4;
-                                    b = a + Vec2::angled(angle) * delta.length();
-                                } else {
-                                    let size = delta.x.abs().max(delta.y.abs());
-                                    b = a + Vec2::new(
-                                        delta.x.signum() * size,
-                                        delta.y.signum() * size,
-                                    );
-                                }
-                            }
+                            let (a, b) = shape_drag_endpoints(
+                                *tool,
+                                smoother.last(),
+                                shape_world,
+                                shift,
+                                alt,
+                            );
                             *m = if *tool == Tool::Rectangle {
                                 if let Some(radii) = self.drawing.corner_radii {
                                     crate::rectangle::create(a, b, radii, m)
@@ -2756,15 +2828,20 @@ impl Editor {
                     crate::themes::accent(),
                 );
             }
-            response.clone().on_hover_text(crate::i18n::tr("Arrastra para crear la forma. Mayús mantiene la proporción o el ángulo; Alt omite los ajustes."));
+            response.clone().on_hover_text(crate::i18n::tr("Arrastra para crear la forma. Alt dibuja desde el centro; Mayús mantiene la proporción o el ángulo; Ctrl/Cmd omite los ajustes."));
         }
         self.paint_rulers(&ruler_painter, ruler_area, view);
-        self.command_helper_ui(ui, area);
+        self.command_helper_ui(ui, area, stage_view);
         self.sync_selected_style(&state.selected);
         self.node_simplify_overlays(&painter, view);
         self.geometry_conversion_overlay(&painter, view);
         self.bucket_preview_overlay(&painter, view);
         self.canvas = state;
+        if !guide_handled {
+            self.nudge_selection(ui.ctx());
+        } else {
+            self.canvas.nudge = None;
+        }
         self.node_toolbar(ui.ctx(), area);
         self.face_rig_panel(ui.ctx(), area);
         self.character_rig_checks(ui.ctx(), area);
@@ -5018,7 +5095,7 @@ mod styling_gesture_tests {
             let area = Rect::from_min_max(Pos2::new(75., 75.), Pos2::new(220., 325.));
             e.cut_selection(&mut state, area, false);
             assert_eq!(state.selected, vec![(0, 0)]);
-            assert!(state.partial.is_empty());
+            assert!(state.partial.contains_key(&(0, 0)));
             let marks = &mut e.doc.layers[0].frames[0];
             assert_eq!(marks.len(), 1);
             let mark = &mut marks[0];
@@ -5511,6 +5588,280 @@ mod new_tool_regressions {
         });
     }
     #[test]
+    fn centered_shape_modifiers_work_in_all_drag_directions() {
+        run(|ctx, e| {
+            for tool in [Tool::Rectangle, Tool::Ellipse, Tool::Polygon, Tool::Line] {
+                for (end, shift) in [
+                    (Pos2::new(460., 340.), false),
+                    (Pos2::new(340., 260.), true),
+                ] {
+                    e.doc = crate::Document::default();
+                    e.canvas.clear_selection();
+                    e.tool = tool;
+                    e.polygon_star = tool == Tool::Polygon && shift;
+                    let anchor = Pos2::new(400., 300.);
+                    let v = view(e);
+                    let modifiers = egui::Modifiers {
+                        alt: true,
+                        shift,
+                        ..Default::default()
+                    };
+                    let event = |pos, pressed| egui::Event::PointerButton {
+                        pos,
+                        button: PointerButton::Primary,
+                        pressed,
+                        modifiers,
+                    };
+                    tick(
+                        ctx,
+                        e,
+                        vec![
+                            egui::Event::ModifiersChanged(modifiers),
+                            egui::Event::PointerMoved(v.screen(anchor)),
+                            event(v.screen(anchor), true),
+                        ],
+                    );
+                    tick(ctx, e, vec![egui::Event::PointerMoved(v.screen(end))]);
+                    tick(ctx, e, vec![event(v.screen(end), false)]);
+                    let mark = &e.doc.layers[0].frames[0][0];
+                    let bounds = crate::vector::control_bounds(mark);
+                    let center = if tool == Tool::Polygon {
+                        Pos2::ZERO
+                            + mark
+                                .nodes
+                                .iter()
+                                .map(|n| crate::vector::pos(n.position).to_vec2())
+                                .fold(Vec2::ZERO, |sum, point| sum + point)
+                                / mark.nodes.len() as f32
+                    } else {
+                        bounds.center()
+                    };
+                    assert!(
+                        center.distance(anchor) < 0.02,
+                        "{}: {:?}",
+                        tool.name(),
+                        bounds
+                    );
+                    if tool != Tool::Line && tool != Tool::Polygon {
+                        if shift {
+                            assert!((bounds.width() - bounds.height()).abs() < 0.02);
+                        } else {
+                            assert!(
+                                (bounds.width() - 120.).abs() < 0.02
+                                    && (bounds.height() - 80.).abs() < 0.02
+                            );
+                        }
+                    }
+                    assert!(e.project_document().validate().is_ok());
+                }
+            }
+        });
+    }
+    #[test]
+    fn scroll_preferences_roundtrip_and_older_settings_default_to_auto() {
+        let old: crate::studio::Preferences = serde_json::from_str("{}").unwrap();
+        assert!(old.canvas_scroll == ScrollMode::Auto);
+        let mut prefs = old;
+        prefs.canvas_scroll = ScrollMode::Pan;
+        let restored: crate::studio::Preferences =
+            serde_json::from_slice(&serde_json::to_vec(&prefs).unwrap()).unwrap();
+        assert!(restored.canvas_scroll == ScrollMode::Pan);
+    }
+    #[test]
+    fn precision_scroll_pans_and_pinch_zooms_without_keying_camera() {
+        run(|ctx, e| {
+            e.add_camera();
+            e.tool = Tool::Camera;
+            let before = serde_json::to_value(&e.doc.extras.cameras).unwrap();
+            let history = e.undo.len();
+            let pointer = Pos2::new(650., 240.);
+            let zoom = e.canvas.zoom;
+            let old_pan = e.canvas.pan;
+            tick(
+                ctx,
+                e,
+                vec![
+                    egui::Event::PointerMoved(pointer),
+                    egui::Event::MouseWheel {
+                        unit: egui::MouseWheelUnit::Point,
+                        source: egui::MouseWheelSource::Unknown,
+                        phase: egui::TouchPhase::Move,
+                        delta: Vec2::new(45., 30.),
+                        modifiers: Default::default(),
+                    },
+                ],
+            );
+            assert_eq!(e.canvas.zoom, zoom);
+            assert!(e.canvas.pan.x > old_pan.x && e.canvas.pan.y > old_pan.y);
+            let anchor = e.canvas_edit_view(view(e)).world(pointer);
+            tick(ctx, e, vec![egui::Event::Zoom(1.3)]);
+            assert!((e.canvas.zoom - zoom * 1.3).abs() < 0.001);
+            assert!(e.canvas_edit_view(view(e)).screen(anchor).distance(pointer) < 0.01);
+            let z = e.canvas.zoom;
+            tick(
+                ctx,
+                e,
+                vec![egui::Event::MouseWheel {
+                    unit: egui::MouseWheelUnit::Point,
+                    source: egui::MouseWheelSource::Wheel,
+                    phase: egui::TouchPhase::Move,
+                    delta: Vec2::new(0., 40.),
+                    modifiers: Default::default(),
+                }],
+            );
+            assert!(e.canvas.zoom > z);
+            e.studio.prefs.canvas_scroll = ScrollMode::Pan;
+            let z = e.canvas.zoom;
+            let pan = e.canvas.pan;
+            tick(
+                ctx,
+                e,
+                vec![egui::Event::MouseWheel {
+                    unit: egui::MouseWheelUnit::Line,
+                    source: egui::MouseWheelSource::Unknown,
+                    phase: egui::TouchPhase::Move,
+                    delta: Vec2::new(1., 2.),
+                    modifiers: Default::default(),
+                }],
+            );
+            assert_eq!(e.canvas.zoom, z);
+            assert!(e.canvas.pan != pan);
+            e.studio.prefs.canvas_scroll = ScrollMode::Zoom;
+            tick(
+                ctx,
+                e,
+                vec![egui::Event::MouseWheel {
+                    unit: egui::MouseWheelUnit::Point,
+                    source: egui::MouseWheelSource::Trackpad,
+                    phase: egui::TouchPhase::Move,
+                    delta: Vec2::new(0., 40.),
+                    modifiers: Default::default(),
+                }],
+            );
+            assert!(e.canvas.zoom > z);
+            assert_eq!(serde_json::to_value(&e.doc.extras.cameras).unwrap(), before);
+            assert_eq!(e.undo.len(), history);
+        });
+    }
+    #[test]
+    fn area_delete_of_linked_primitives_is_deferred_and_undo_restores_parameters() {
+        run(|ctx, e| {
+            for polygon in [false, true] {
+                e.doc = crate::Document::default();
+                e.canvas.clear_selection();
+                e.undo.clear();
+                e.redo.clear();
+                let original = crate::rectangle::create(
+                    Pos2::new(100., 100.),
+                    Pos2::new(400., 300.),
+                    [35.; 4],
+                    &Mark {
+                        fill: Some([150, 30, 60, 255]),
+                        width: 4.,
+                        ..Default::default()
+                    },
+                );
+                let other = rect([600., 100.], [700., 200.], [20, 40, 200, 255]);
+                e.doc.layers[0].frames[0] = vec![original.clone(), other.clone()].into();
+                let mut selected = Canvas::default();
+                let cutter = Rect::from_min_max(Pos2::new(80., 80.), Pos2::new(240., 350.));
+                if polygon {
+                    e.cut_area_selection(
+                        &mut selected,
+                        &[
+                            cutter.left_top(),
+                            cutter.right_top(),
+                            cutter.right_bottom(),
+                            cutter.left_bottom(),
+                        ],
+                        false,
+                    );
+                } else {
+                    e.tool = Tool::Select;
+                    e.canvas.selected = vec![(0, 0)];
+                    let v = view(e);
+                    let start = v.screen(Pos2::new(140., 140.));
+                    let end = v.screen(Pos2::new(240., 350.));
+                    let modifiers = egui::Modifiers {
+                        ctrl: true,
+                        command: true,
+                        ..Default::default()
+                    };
+                    tick(
+                        ctx,
+                        e,
+                        vec![
+                            egui::Event::ModifiersChanged(modifiers),
+                            egui::Event::PointerMoved(start),
+                            egui::Event::PointerButton {
+                                pos: start,
+                                button: PointerButton::Primary,
+                                pressed: true,
+                                modifiers,
+                            },
+                        ],
+                    );
+                    tick(ctx, e, vec![egui::Event::PointerMoved(end)]);
+                    tick(
+                        ctx,
+                        e,
+                        vec![egui::Event::PointerButton {
+                            pos: end,
+                            button: PointerButton::Primary,
+                            pressed: false,
+                            modifiers,
+                        }],
+                    );
+                    selected = std::mem::take(&mut e.canvas);
+                }
+                assert!(selected.partial.contains_key(&(0, 0)));
+                assert!(e.doc.layers[0].frames[0][0] == original);
+                assert!(e.undo.is_empty());
+                e.canvas = selected;
+                e.tool = Tool::Select;
+                tick(
+                    ctx,
+                    e,
+                    vec![
+                        egui::Event::ModifiersChanged(Default::default()),
+                        egui::Event::Key {
+                            key: egui::Key::Delete,
+                            physical_key: None,
+                            pressed: true,
+                            repeat: false,
+                            modifiers: Default::default(),
+                        },
+                    ],
+                );
+                let marks = &e.doc.layers[0].frames[0];
+                assert!(
+                    !marks
+                        .iter()
+                        .any(|m| crate::vector::contains_fill(m, Pos2::new(170., 200.)))
+                );
+                assert!(
+                    marks
+                        .iter()
+                        .any(|m| crate::vector::contains_fill(m, Pos2::new(330., 200.)))
+                );
+                assert!(marks.contains(&other));
+                assert!(marks.iter().filter(|m| m != &&other).all(|m| {
+                    m.style.rounded_rectangle.is_none()
+                        && m.style.oval.is_none()
+                        && !m.style.primitive
+                        && m.style.fill_boundary.is_none()
+                }));
+                assert_eq!(e.undo.len(), 1);
+                assert!(e.project_document().validate().is_ok());
+                e.history(false);
+                assert!(
+                    e.doc.layers[0].frames[0][0] == original
+                        && e.doc.layers[0].frames[0][1] == other
+                );
+            }
+        });
+    }
+    #[test]
     fn wheel_zoom_keeps_camera_and_parallax_art_anchored_to_cursor() {
         run(|ctx, e| {
             e.doc = crate::fresh_document();
@@ -5535,10 +5886,10 @@ mod new_tool_regressions {
                         ctx,
                         e,
                         vec![egui::Event::MouseWheel {
-                            unit: egui::MouseWheelUnit::Point,
+                            unit: egui::MouseWheelUnit::Line,
                             phase: egui::TouchPhase::Move,
                             source: egui::MouseWheelSource::Unknown,
-                            delta: Vec2::new(0., 110.),
+                            delta: Vec2::new(0., 2.),
                             modifiers: egui::Modifiers::NONE,
                         }],
                     );

@@ -51,7 +51,7 @@ pub struct RigEditor {
     pub target: Option<u64>,
     pub pin: Option<u64>,
     pub create: bool,
-    reanchor: bool,
+    pub(crate) reanchor: bool,
     pub paint: bool,
     show_weights: bool,
     show_unweighted: bool,

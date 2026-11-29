@@ -161,11 +161,61 @@ pub fn defaults() -> Vec<Binding> {
     } else {
         command("Y", false)
     };
+    for (index, action) in ACTIONS.iter().enumerate() {
+        match action {
+            Action::Front => bindings[index] = command("]", true),
+            Action::Forward => bindings[index] = command("]", false),
+            Action::Backward => bindings[index] = command("[", false),
+            Action::Back => bindings[index] = command("[", true),
+            _ => {}
+        }
+    }
     bindings
 }
+fn canonical_key(key: egui::Key, shift: bool) -> egui::Key {
+    match (key, shift) {
+        (egui::Key::OpenCurlyBracket, true) => egui::Key::OpenBracket,
+        (egui::Key::CloseCurlyBracket, true) => egui::Key::CloseBracket,
+        _ => key,
+    }
+}
+pub(crate) fn migrate_defaults(prefs: &mut crate::studio::Preferences) {
+    if prefs.shortcut_defaults_version >= 1 {
+        return;
+    }
+    let defaults = defaults();
+    for (index, action) in ACTIONS.iter().enumerate() {
+        if !matches!(
+            action,
+            Action::Front | Action::Forward | Action::Backward | Action::Back
+        ) || prefs.actions.get(index).is_none_or(|b| !b.key.is_empty())
+        {
+            continue;
+        }
+        let candidate = &defaults[index];
+        let taken = prefs
+            .bindings
+            .iter()
+            .chain(&prefs.actions)
+            .any(|binding| binding.same_chord(candidate));
+        if !taken {
+            prefs.actions[index] = candidate.clone();
+        }
+    }
+    prefs.shortcut_defaults_version = 1;
+}
 impl Binding {
+    pub(crate) fn same_chord(&self, other: &Self) -> bool {
+        !self.key.is_empty()
+            && self.ctrl == other.ctrl
+            && self.alt == other.alt
+            && self.shift == other.shift
+            && egui::Key::from_name(&self.key).map(|k| canonical_key(k, self.shift))
+                == egui::Key::from_name(&other.key).map(|k| canonical_key(k, other.shift))
+    }
     fn matches(&self, key: egui::Key, m: egui::Modifiers) -> bool {
-        egui::Key::from_name(&self.key) == Some(key)
+        egui::Key::from_name(&self.key).map(|wanted| canonical_key(wanted, self.shift))
+            == Some(canonical_key(key, m.shift))
             && self.ctrl == (m.command || m.ctrl)
             && self.shift == m.shift
             && self.alt == m.alt
@@ -180,7 +230,7 @@ impl Binding {
   })
     }
 }
-fn redo_alias(prefs: &crate::studio::Preferences) -> Option<Binding> {
+pub(crate) fn redo_alias(prefs: &crate::studio::Preferences) -> Option<Binding> {
     if prefs.actions.get(1) != defaults().get(1) {
         return None;
     }
@@ -719,5 +769,74 @@ mod tests {
         );
         assert!(e.depth.open);
         assert_eq!(before, serde_json::to_vec(&e.doc).unwrap());
+    }
+    #[test]
+    fn bracket_shortcuts_reorder_selection_and_shift_reaches_the_ends() {
+        let ctx = egui::Context::default();
+        let mut e = editor(&ctx);
+        add_mark(&mut e, 10.);
+        add_mark(&mut e, 20.);
+        add_mark(&mut e, 30.);
+        e.canvas.selected = vec![(0, 0)];
+        let cmd = egui::Modifiers {
+            ctrl: true,
+            command: true,
+            ..Default::default()
+        };
+        press(&ctx, &mut e, egui::Key::CloseBracket, cmd);
+        assert_eq!(e.canvas.selected, vec![(0, 1)]);
+        press(
+            &ctx,
+            &mut e,
+            egui::Key::CloseCurlyBracket,
+            egui::Modifiers { shift: true, ..cmd },
+        );
+        assert_eq!(e.canvas.selected, vec![(0, 2)]);
+        press(&ctx, &mut e, egui::Key::OpenBracket, cmd);
+        assert_eq!(e.canvas.selected, vec![(0, 1)]);
+        press(
+            &ctx,
+            &mut e,
+            egui::Key::OpenCurlyBracket,
+            egui::Modifiers { shift: true, ..cmd },
+        );
+        assert_eq!(e.canvas.selected, vec![(0, 0)]);
+    }
+    #[test]
+    fn new_order_defaults_migrate_without_overwriting_custom_keys_or_later_clears() {
+        let mut prefs = Preferences::default();
+        prefs.shortcut_defaults_version = 0;
+        let ix = |a| {
+            ACTIONS
+                .iter()
+                .position(|candidate| *candidate == a)
+                .unwrap()
+        };
+        for a in [
+            Action::Front,
+            Action::Forward,
+            Action::Backward,
+            Action::Back,
+        ] {
+            prefs.actions[ix(a)] = Binding::new("");
+        }
+        prefs.bindings[0] = command("]", false);
+        let custom = Binding {
+            key: "B".into(),
+            ctrl: false,
+            shift: false,
+            alt: true,
+        };
+        prefs.actions[ix(Action::Back)] = custom.clone();
+        migrate_defaults(&mut prefs);
+        assert!(prefs.actions[ix(Action::Forward)].key.is_empty());
+        assert!(prefs.actions[ix(Action::Back)] == custom);
+        assert!(prefs.actions[ix(Action::Backward)] == command("[", false));
+        prefs.actions[ix(Action::Backward)] = Binding::new("");
+        migrate_defaults(&mut prefs);
+        assert!(prefs.actions[ix(Action::Backward)].key.is_empty());
+        let value = serde_json::to_value(&prefs).unwrap();
+        let restored: Preferences = serde_json::from_value(value).unwrap();
+        assert_eq!(restored.shortcut_defaults_version, 1);
     }
 }

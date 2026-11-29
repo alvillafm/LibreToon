@@ -331,6 +331,10 @@ impl Editor {
             self.shape_mask_properties(ui);
             self.drawing_options(ui);
             self.fill_outline_link_ui(ui);
+            self.object_align_ui(ui);
+            if matches!(self.tool,Tool::Select|Tool::Transform|Tool::Object|Tool::Lasso|Tool::PolygonSelect|Tool::Wand|Tool::Width|Tool::Node) {
+                self.selection_stroke_action_ui(ui);
+            }
             if matches!(self.tool,Tool::Select|Tool::Transform|Tool::Object|Tool::Lasso|Tool::PolygonSelect|Tool::Wand) {self.rectangle_properties_ui(ui); self.oval_properties_ui(ui);}
             self.tool_options_ui(ui);
             self.node_properties(ui);

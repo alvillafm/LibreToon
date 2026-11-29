@@ -1962,7 +1962,7 @@ dependencies = [
 
 [[package]]
 name = "libretoon"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "arboard",
  "crc32fast",

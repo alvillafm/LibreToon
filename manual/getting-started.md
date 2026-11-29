@@ -11,7 +11,7 @@
 | Properties | Adjust the active tool or selected item |
 | Library / Animation / Color | Reuse assets, clips and colors |
 
-Turn on **Command Helper** beside the timeline to see gestures for the current tool. Keyboard bindings can be changed in **File → Program Preferences → Keyboard Shortcuts**; check them if a tutorial shortcut differs from your setup.
+Turn on **Command Helper** beside the timeline to see small hints overlaid in the lower-right corner of the viewport. They follow the active tool and rig mode without resizing the canvas or intercepting drawing gestures. Text switches between light and dark over the stage, with an opposite-color edge for legibility over artwork. The complete gesture reference remains available in Preferences. Keyboard bindings can be changed in **File → Program Preferences → Keyboard Shortcuts**. The same page also includes a searchable **Context commands (fixed gestures)** reference for canvas navigation, playback, the exposure sheet and each tool. These context gestures are listed separately from reassignable tool and action bindings.
 
 ![The actual LibreToon workspace with the owl exercise, the left toolbar, the Color inspector and the timeline](assets/images/workspace-color.png)
 
@@ -30,3 +30,9 @@ Turn on **Command Helper** beside the timeline to see gestures for the current t
 Make a small visible edit, save again, and check that the document no longer indicates unsaved changes. Keep your first exercise separate from valuable production files.
 
 Continue with [Draw a Little Owl](learn/01-owl.md).
+
+## Navigating with a touchpad
+
+Two-finger scrolling pans the viewport in both directions; pinching zooms around the pointer. A physical mouse wheel keeps its zoom behaviour, and Ctrl+scroll also zooms. Holding Space and dragging remains available with every drawing tool. These gestures move the editor view, including with the Camera tool active; they do not key or move the scene camera.
+
+In **Program Preferences → Interface → Canvas scrolling**, choose **Automatic** for touchpad/mouse detection, **Pan** to pan with every scroll device, or **Zoom** to zoom with every scroll device. Choose Pan when a driver reports touchpad gestures as mouse-wheel events. Pinch and Ctrl+scroll remain zoom gestures in every mode.

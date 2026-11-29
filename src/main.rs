@@ -12,6 +12,7 @@ mod brush;
 mod bucket;
 mod canvas;
 mod character;
+mod command_helper;
 #[cfg(test)]
 mod compat_tests;
 mod depth;
@@ -51,6 +52,7 @@ mod image_sequence;
 mod inspector;
 #[cfg(test)]
 mod interaction_ux_tests;
+mod keyboard_edit;
 mod library;
 mod light;
 mod linked_fill;
@@ -64,6 +66,7 @@ mod memory;
 mod native_archive;
 mod native_project;
 mod node_edit;
+mod object_align;
 mod ordering;
 mod oval;
 mod paint;
@@ -557,7 +560,13 @@ impl eframe::App for Editor {
                     });
                     ui.separator();
                     crate::design::category(ui, "Testers:");
-                    for name in ["'", "BarelyDead", "Maheshmv666", "Boctok-1 scary"] {
+                    for name in [
+                        "'",
+                        "BarelyDead",
+                        "Maheshmv666",
+                        "Boctok-1 scary",
+                        "Wond3rBoy",
+                    ] {
                         ui.label(name);
                     }
                     ui.add_space(8.);

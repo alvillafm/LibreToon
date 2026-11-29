@@ -42,7 +42,7 @@ In Paint Bucket properties, enable **Preview region and gap bridges**, then clic
 
 ## Editable rectangle corners
 
-Choose **Rectangle** and open **Rectangle corners** in Properties. **Link corners** uses a single radius; disable it to set Top left, Top right, Bottom right and Bottom left independently. The reset icon returns the corners to square.
+Choose **Rectangle** and open **Rectangle corners** in Properties. **Link corners** keeps all four radius fields synchronized; disable it to edit each corner independently. The 2×2 field layout matches the rectangle itself. The reset icon returns the corners to square.
 
 After drawing, switch to **Selection**, select the rectangle and edit the same controls at the top of Properties. Fill and stroke share the generated boundary, so both follow the change. These settings survive saving/reopening and affine movement, rotation and scaling. Old square rectangle primitives can also be rounded. Arbitrary paths and older rounded paths are not automatically inferred as primitives.
 
@@ -83,3 +83,39 @@ After creating an oval, select it with Selection/Transform to edit the same para
 With **Selection**, **Object Selection** or **Transform**, hold **Alt** before dragging an object's body to duplicate it and move the copy. Multiple selected objects can be copied together. The originals stay in place; the copies remain selected. **Shift** still constrains movement to one axis. A click without movement creates no copy. **Esc** cancels the copying gesture, and one Undo removes the completed copy/move. The clipboard is unchanged.
 
 This shortcut applies to object movement. Alt keeps its existing tangent, transform-handle and rigging meanings in the relevant tools. Symbol copies are new instances of the same source symbol; copied rig bindings get new instance identities. Partial selections copy the selected fragments without cutting the original paths.
+
+## Align objects
+
+Select whole objects with Selection/Object Selection or Transform, then use **Properties → Align**. Six icon buttons align left edges, horizontal centers, right edges, top edges, vertical centers or bottom edges. To match the top-left corners of two objects, select both and click **Align left**, then **Align top**.
+
+**Align to** chooses the combined selection bounds, the document stage, or the last selected object. The last object remains stationary in that reference mode. Stage alignment also works with one selected object. Two additional buttons distribute the horizontal or vertical centers of three or more objects. Alignment uses geometric bounds; stroke thickness is not added to them. Locked/hidden objects are not moved. Each alignment/distribution click takes one undo step and preserves editable artwork, symbols and primitive parameters.
+
+## Remove fill regions with Vector Trim
+
+With **Vector Trim**, hold **Alt** and click inside a closed region to remove its fill. Alternatively, enable **Remove fill regions** in its Properties. The hovered region is previewed in red. Normal clicks keep the existing stroke-segment trimming behavior.
+
+For a cup handle, draw the outer and inner closed shapes on the same layer, activate that layer, then Alt-click inside the smaller shape. The region is removed from overlapping vector fills on that layer, including the fill underneath the smaller shape, leaving a genuinely transparent hole. The original outlines and Bézier handles remain intact. Other layers, locked artwork, images and symbol instances are not cut by this mode.
+
+A fill-region cut produces ordinary vector fill paths, independently editable from the preserved outlines. Gradient placement and linked colors are retained. Unbounded exterior regions are rejected; no gap-closing is applied. One Undo restores all fills affected by the click. Native saving and image/video export preserve the resulting hole.
+
+## Drawing shapes from their centre
+
+With Rectangle, Ellipse, Polygon/Star or Line, hold **Alt** while dragging to keep the starting point at the centre. **Shift+Alt** also constrains proportions (or snaps a line to 45°). The modifiers can be changed during the drag. **Ctrl/Cmd** temporarily bypasses snapping while creating shapes. Alt-drag with Selection or Transform still duplicates objects.
+
+Rectangle corner radii are arranged in a **2×2 grid** matching their physical corners. Hover the corner icons or fields for their names. Enable **Link corners** to change all four together, or disable it to edit them independently. This works before and after creating a rectangle.
+
+## Cutting an arbitrary area
+
+Use **Selection**, **Lasso** or **Polygon Selection** to select only part of vector artwork, then press **Delete**. With Selection, begin the box outside artwork, or hold **Ctrl/Cmd** to start a box inside an object. Object Selection deliberately selects whole objects and connected shapes.
+
+An area selection can include linked fills/outlines and rectangle or oval primitives. Selecting alone preserves the source. Deleting, moving or recolouring the selected fragment commits the cut and turns the affected pieces into ordinary editable paths; their original gradients and stroke sections are retained. Newly cut fill edges do not receive an extra outline. Undo restores the original primitive and its parameters. Symbol instances and text remain whole objects; enter a symbol to edit its artwork.
+
+## Fine positioning and ordering
+
+With a selection tool or Free Transform active, press an **arrow key** to move the selection by one document pixel, or **Shift+arrow** for ten pixels. Zoom does not change the step. Holding an arrow produces one undo gesture; focused text fields and other keyboard controls keep their own arrow behaviour.
+
+**Ctrl/Cmd+[** sends the selected objects backward by one position within their layer; **Ctrl/Cmd+]** brings them forward. Add **Shift** to send them to the back or bring them to the front. Change these bindings in **Program Preferences → Keyboard shortcuts**. Existing custom assignments take precedence during the one-time default migration.
+
+## Adding an outline to an existing fill
+
+Select a vector shape and choose **Properties → Stroke → Add stroke**. It uses the current stroke color, width and profile, preserving the fill, its gradient and any rectangle/oval parameters. Existing outlines in a mixed selection retain their style. The new outline follows linked-fill boundary updates, and one Undo restores the fill-only shape.

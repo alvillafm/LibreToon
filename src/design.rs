@@ -6,6 +6,8 @@ pub const LINE: Color32 = Color32::from_rgb(61, 63, 69);
 #[derive(Clone, Copy)]
 pub enum Icon {
     Adjust,
+    Align(u8),
+    Corner(u8),
     Fx,
     Bulb,
     Mouth,
@@ -232,6 +234,49 @@ pub fn draw(p: &egui::Painter, r: Rect, icon: Icon, c: Color32) {
             line((3., 9.), (9., 9.));
             line((12., 10.), (18., 16.));
             line((18., 10.), (12., 16.));
+        }
+        Icon::Corner(corner) => {
+            rect(4., 4., 12., 12.);
+            let (x, y) = match corner {
+                0 => (4., 4.),
+                1 => (16., 4.),
+                2 => (16., 16.),
+                _ => (4., 16.),
+            };
+            p.circle_filled(pt(x, y), 2.7 * scale, c);
+        }
+        Icon::Align(action) => {
+            if action < 3 {
+                let x = [3., 10., 17.][action as usize];
+                line((x, 2.), (x, 18.));
+                let anchor = |w: f32| match action {
+                    0 => x,
+                    1 => x - w / 2.,
+                    _ => x - w,
+                };
+                rect(anchor(7.), 4., 7., 4.);
+                rect(anchor(11.), 12., 11., 4.);
+            } else if action < 6 {
+                let y = [3., 10., 17.][action as usize - 3];
+                line((2., y), (18., y));
+                let anchor = |h: f32| match action {
+                    3 => y,
+                    4 => y - h / 2.,
+                    _ => y - h,
+                };
+                rect(4., anchor(7.), 4., 7.);
+                rect(12., anchor(11.), 4., 11.);
+            } else if action == 6 {
+                for x in [2., 9., 16.] {
+                    rect(x, 6., 2., 8.);
+                }
+                line((2., 3.), (18., 3.));
+            } else {
+                for y in [2., 9., 16.] {
+                    rect(6., y, 8., 2.);
+                }
+                line((3., 2.), (3., 18.));
+            }
         }
         Icon::Adjust => {
             for (y, x) in [(5., 7.), (10., 13.), (15., 9.)] {

@@ -5,7 +5,126 @@ use crate::{
 };
 use eframe::egui::{self, Color32, Pos2};
 
+fn accepts_stroke(mark: &Mark) -> bool {
+    !mark.stroke
+        && mark.fill.is_some()
+        && !mark.style.raster_tile
+        && mark.style.media_image.is_none()
+        && mark.style.instance.is_none()
+        && mark.style.text.is_none()
+}
+
 impl Editor {
+    pub(crate) fn can_add_selection_stroke(&self) -> bool {
+        !self.playing
+            && !self.animation.frame_workflow.tracing()
+            && self.rigging.test_character_pose.is_none()
+            && self.canvas.selected.iter().any(|&(l, m)| {
+                self.doc.layers.get(l).is_some_and(|layer| {
+                    layer.visible
+                        && !layer.options.locked
+                        && layer
+                            .frames
+                            .get(self.frame)
+                            .and_then(|frame| frame.get(m))
+                            .is_some_and(|mark| {
+                                self.canvas.partial.get(&(l, m)).map_or_else(
+                                    || accepts_stroke(mark),
+                                    |(_, inside)| inside.iter().any(accepts_stroke),
+                                )
+                            })
+                })
+            })
+    }
+    pub(crate) fn add_selection_stroke(&mut self) -> bool {
+        if !self.can_add_selection_stroke() {
+            return false;
+        }
+        let mut state = std::mem::take(&mut self.canvas);
+        state.selected.retain(|&(l, m)| {
+            self.doc.layers.get(l).is_some_and(|layer| {
+                layer.visible
+                    && !layer.options.locked
+                    && layer
+                        .frames
+                        .get(self.frame)
+                        .is_some_and(|frame| m < frame.len())
+            })
+        });
+        state.partial.retain(|id, _| state.selected.contains(id));
+        self.checkpoint();
+        if state.partial.is_empty() {
+            let ids: Vec<_> = state
+                .selected
+                .iter()
+                .copied()
+                .filter(|&(l, m)| {
+                    let layer = &self.doc.layers[l];
+                    layer.visible
+                        && !layer.options.locked
+                        && accepts_stroke(&layer.frames[self.frame][m])
+                })
+                .collect();
+            self.materialize_motion(&ids);
+        } else {
+            self.materialize_fragments(&mut state);
+        }
+        let width = if self.width.is_finite() {
+            self.width.clamp(0.1, 10000.)
+        } else {
+            1.
+        };
+        let stroke_palette = if self.feature.stroke_gradient_on {
+            None
+        } else {
+            self.track_vector_color(self.color.to_array())
+        };
+        for &(l, m) in &state.selected {
+            let layer = &mut self.doc.layers[l];
+            if !layer.visible || layer.options.locked {
+                continue;
+            }
+            let mark = &mut layer.frames[self.frame][m];
+            if !accepts_stroke(mark) {
+                continue;
+            }
+            mark.stroke = true;
+            mark.color = self.color.to_array();
+            mark.width = width;
+            mark.width_profile = self.width_profile.clone();
+            mark.style.palette_stroke = stroke_palette;
+            mark.style.stroke_gradient = self
+                .feature
+                .stroke_gradient_on
+                .then(|| self.feature.stroke_gradient.clone());
+            mark.style.linked_outline_fill = mark.closed || mark.rectangle;
+        }
+        self.stroke_enabled = true;
+        self.active_fill = false;
+        self.style_selection = state.selected.clone();
+        self.style_frame = self.frame;
+        self.canvas = state;
+        self.recover();
+        true
+    }
+    pub(crate) fn selection_stroke_action_ui(&mut self, ui: &mut egui::Ui) {
+        if !self.can_add_selection_stroke() {
+            return;
+        }
+        crate::design::category(ui, "CONTORNO");
+        if crate::design::button(
+            ui,
+            crate::design::Icon::Line,
+            "Add stroke",
+            "Add an outline to selected fills without changing their fill.",
+            false,
+            true,
+        )
+        .clicked()
+        {
+            self.add_selection_stroke();
+        }
+    }
     pub fn sync_selected_style(&mut self, ids: &[(usize, usize)]) {
         if self.style_selection == ids && self.style_frame == self.frame {
             return;
@@ -163,10 +282,21 @@ impl Editor {
                 if state.selected.contains(&id) {
                     continue;
                 }
-                let (outside, inside) = split(mark);
+                let (mut outside, mut inside) = split(mark);
                 if !inside.is_empty() {
                     state.selected.push(id);
-                    if !outside.is_empty() && !self.keeps_outline_fill(l, mark) {
+                    if !outside.is_empty() {
+                        // A deliberate area selection cuts geometry, unlike clicking
+                        // a linked fill/outline. Detach only the staged fragments;
+                        // the source stays parametric until an edit is committed.
+                        for part in outside.iter_mut().chain(&mut inside) {
+                            part.style.primitive = false;
+                            part.style.rounded_rectangle = None;
+                            part.style.oval = None;
+                            part.style.linked_outline_fill = false;
+                            part.style.fill_boundary = None;
+                            part.style.boundary_id = None;
+                        }
                         state.partial.insert(id, (outside, inside));
                     }
                 }
@@ -635,6 +765,7 @@ impl Editor {
     pub fn tool_options_ui(&mut self, ui: &mut egui::Ui) {
         self.studio_tool_options(ui);
         match self.tool {
+            Tool::Trim => self.vector_trim_properties(ui),
             Tool::Eyedropper => {
                 crate::design::category(ui, "Sample");
                 ui.horizontal(|ui| {
@@ -779,5 +910,95 @@ mod auto_key_tests {
         assert!(!e.doc.layers[0].key(5));
         let prefs: crate::studio::Preferences = serde_json::from_str("{}").unwrap();
         assert!(!prefs.auto_key_paint);
+    }
+}
+
+#[cfg(test)]
+mod add_stroke_tests {
+    use super::*;
+    #[test]
+    fn adding_stroke_preserves_fill_gradient_primitive_and_existing_outlines_and_undoes_once() {
+        let ctx = egui::Context::default();
+        let mut e = Editor::new(&eframe::CreationContext::_new_kittest(ctx));
+        e.doc = crate::Document::default();
+        let mut fill = crate::rectangle::create(
+            Pos2::new(100., 100.),
+            Pos2::new(300., 200.),
+            [15.; 4],
+            &Mark {
+                stroke: false,
+                fill: Some([30, 80, 170, 255]),
+                ..Default::default()
+            },
+        );
+        fill.style.gradient = Some(Default::default());
+        let existing = Mark {
+            points: vec![[400., 100.], [500., 100.]].into(),
+            width: 9.,
+            color: [0, 200, 50, 255],
+            ..Default::default()
+        };
+        e.doc.layers[0].frames[0] = vec![fill.clone(), existing.clone()].into();
+        e.canvas.selected = vec![(0, 0), (0, 1)];
+        e.color = Color32::RED;
+        e.width = 3.;
+        assert!(e.add_selection_stroke());
+        let after = &e.doc.layers[0].frames[0][0];
+        assert!(after.stroke);
+        assert_eq!(after.color, [255, 0, 0, 255]);
+        assert_eq!(after.width, 3.);
+        assert_eq!(after.fill, fill.fill);
+        assert!(after.style.gradient == fill.style.gradient);
+        assert!(after.style.rounded_rectangle.is_some());
+        assert!(e.doc.layers[0].frames[0][1] == existing);
+        assert_eq!(e.undo.len(), 1);
+        assert!(!e.active_fill);
+        assert!(!e.add_selection_stroke());
+        assert_eq!(e.undo.len(), 1);
+        e.history(false);
+        assert!(e.doc.layers[0].frames[0][0] == fill);
+    }
+    #[test]
+    fn locked_shapes_cannot_gain_a_stroke() {
+        let ctx = egui::Context::default();
+        let mut e = Editor::new(&eframe::CreationContext::_new_kittest(ctx));
+        e.doc = crate::Document::default();
+        e.doc.layers[0].frames[0].push(Mark {
+            fill: Some([1, 2, 3, 255]),
+            stroke: false,
+            closed: true,
+            points: vec![[0., 0.], [100., 0.], [0., 100.]].into(),
+            ..Default::default()
+        });
+        e.doc.layers[0].options.locked = true;
+        e.canvas.selected = vec![(0, 0)];
+        assert!(!e.add_selection_stroke());
+        assert!(e.undo.is_empty());
+        assert!(!e.doc.layers[0].frames[0][0].stroke);
+    }
+    #[test]
+    #[ignore = "headless added stroke UI QA"]
+    fn missing_stroke_visual_qa() {
+        let mut doc = crate::Document::default();
+        doc.layers[0].frames[0].push(crate::rectangle::create(
+            Pos2::new(200., 180.),
+            Pos2::new(600., 420.),
+            [30.; 4],
+            &Mark {
+                stroke: false,
+                fill: Some([170, 60, 180, 255]),
+                ..Default::default()
+            },
+        ));
+        crate::manual_visuals::screenshot_setup(
+            doc,
+            0,
+            Tool::Select,
+            false,
+            std::path::Path::new("target/qa/add-stroke.png"),
+            |_, e| {
+                e.canvas.selected = vec![(0, 0)];
+            },
+        );
     }
 }

@@ -168,6 +168,7 @@ pub struct Preferences {
     pub language: Option<crate::i18n::Language>,
     pub theme: crate::themes::Theme,
     pub auto_key_paint: bool,
+    pub(crate) canvas_scroll: crate::canvas::ScrollMode,
     pub(crate) preview_cache_mib: usize,
     pub(crate) gpu_cache_mib: usize,
     pub(crate) history_memory_mib: usize,
@@ -184,6 +185,8 @@ pub struct Preferences {
     layer_colors: [[u8; 3]; 9],
     pub bindings: Vec<Binding>,
     pub actions: Vec<Binding>,
+    #[serde(default)]
+    pub(crate) shortcut_defaults_version: u8,
     pub dpi: f32,
     pub ffmpeg: String,
 }
@@ -213,6 +216,7 @@ impl Default for Preferences {
             language: None,
             theme: Default::default(),
             auto_key_paint: false,
+            canvas_scroll: Default::default(),
             preview_cache_mib: 256,
             gpu_cache_mib: 128,
             history_memory_mib: 256,
@@ -233,6 +237,7 @@ impl Default for Preferences {
                 .map(|(i, _)| Binding::new(defaults.get(i).copied().unwrap_or("")))
                 .collect(),
             actions: crate::shortcuts::defaults(),
+            shortcut_defaults_version: 1,
             dpi: 96.,
             ffmpeg: String::new(),
         }
@@ -308,6 +313,7 @@ impl Studio {
             }
         }
         prefs.actions.truncate(crate::shortcuts::ACTIONS.len());
+        crate::shortcuts::migrate_defaults(&mut prefs);
         // Missing fields use Preferences::default; append future actions without touching tools.
         if !prefs.dpi.is_finite() {
             prefs.dpi = 96.;
@@ -637,111 +643,6 @@ impl Editor {
                 self.paste_canvas_clipboard();
             }
         }
-    }
-    pub(crate) fn command_helper_ui(&self, ui: &mut egui::Ui, area: egui::Rect) {
-        if !self.studio.command_helper {
-            return;
-        }
-        let tool = self.tool;
-        let tr = crate::i18n::tr;
-        let command = if cfg!(target_os = "macos") {
-            "Cmd"
-        } else {
-            "Ctrl"
-        };
-        let modifiers: &[(&str, &str)] = match tool {
-            Tool::Bones if self.rigging.paint => &[
-                ("Drag", "Paint bone weights"),
-                ("{cmd} + drag", "Remove bone weights"),
-                ("Shift + drag", "Smooth bone weights"),
-            ],
-            Tool::Bones => &[
-                ("Shift + drag", "Move bone anchor"),
-                ("Alt + drag", "Scale bone"),
-                ("{cmd} + drag", "Stretch or squash bone"),
-                ("{cmd} + Shift + drag", "Move bone pose"),
-            ],
-            Tool::Puppet => &[("Shift + drag", "Move pin anchor")],
-            Tool::Select | Tool::Object => &[
-                ("Shift + click", "Add or remove from selection"),
-                ("Shift + drag", "Move along one axis"),
-                ("Alt + drag", "Duplicate and move"),
-                ("Double-click a stroke", "Select connected strokes"),
-                ("Double-click a symbol", "Edit symbol"),
-                ("{cmd} + C / X / V", "Copy / Cut / Paste"),
-            ],
-            Tool::Lasso | Tool::PolygonSelect | Tool::Wand => &[("Shift", "Add to selection")],
-            Tool::Rectangle | Tool::Ellipse | Tool::Polygon | Tool::Line => &[
-                ("Shift + drag", "Constrain proportions or angle"),
-                ("Alt + drag", "Ignore snapping"),
-            ],
-            Tool::Pen => &[
-                ("Click / drag", "Create a corner / curve"),
-                ("Shift + drag", "Snap new tangent to 45°"),
-                ("Alt + click an anchor", "Convert anchor to a corner"),
-                ("Alt + drag", "Edit one handle independently"),
-                ("Click first anchor", "Close path"),
-                ("Enter / Esc", "Finish / cancel path"),
-                ("Delete", "Delete selected anchor"),
-            ],
-            Tool::Node => &[
-                ("Shift + click / drag box", "Select multiple anchors"),
-                ("{cmd} + A", "Select all anchors on selected paths"),
-                ("Alt + click an anchor", "Convert anchor to a corner"),
-                ("Alt + drag", "Edit one handle independently"),
-                (
-                    "Double-click a segment",
-                    "Insert anchor without changing the curve",
-                ),
-                ("Delete", "Delete selected anchors"),
-                ("Esc", "Cancel the current drag"),
-            ],
-            Tool::Zoom => &[("Alt + click", "Reverse zoom direction")],
-            Tool::Transform => &[
-                ("Alt + drag object", "Duplicate and move"),
-                ("Shift + drag object", "Move along one axis"),
-                ("Shift + drag corner", "Keep proportions"),
-                ("Shift + drag rotation handle", "Snap rotation to 15°"),
-                ("Alt + drag", "Ignore snapping"),
-                ("{cmd} + C / X / V", "Copy / Cut / Paste"),
-            ],
-            Tool::Brush if self.doc.layers[self.layer].options.light_mask => &[
-                ("Click or drag", "Paint light mask"),
-                ("{cmd} + click or drag", "Remove from light mask"),
-            ],
-            _ => &[],
-        };
-        let shortcut = TOOLS
-            .iter()
-            .position(|&candidate| candidate == tool)
-            .and_then(|index| self.studio.prefs.bindings.get(index))
-            .map(Binding::label)
-            .unwrap_or_default();
-        egui::Area::new(egui::Id::unique("tool-command-helper"))
-            .order(egui::Order::Foreground)
-            .fixed_pos(area.right_bottom() - egui::vec2(8., 8.))
-            .pivot(egui::Align2::RIGHT_BOTTOM)
-            .interactable(false)
-            .show(ui.ctx(), |ui| {
-                egui::Frame::popup(ui.style()).show(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        ui.strong(tool.name());
-                        if !shortcut.is_empty() {
-                            ui.label(egui::RichText::new(shortcut).monospace().weak());
-                        }
-                    });
-                    for (gesture, action) in modifiers {
-                        ui.horizontal(|ui| {
-                            ui.label(
-                                egui::RichText::new(tr(gesture).replace("{cmd}", command))
-                                    .monospace(),
-                            );
-                            ui.small(tr(action));
-                        });
-                    }
-                    ui.small(tr("Middle mouse drag · Pan canvas"));
-                });
-            });
     }
 
     pub(crate) fn copy_frames_to_clipboard(&mut self, ctx: &egui::Context) {
@@ -1374,7 +1275,7 @@ impl Editor {
                             .hint_text(tr("Buscar herramienta o acción…")));
                         let term = self.studio.preference_filter.to_lowercase();
                         let categories = [
-                            ("Interfaz", Icon::Settings, &["Tema", "Idioma"][..]),
+                            ("Interfaz", Icon::Settings, &["Tema", "Idioma", "Canvas scrolling", "Touchpad"][..]),
                             ("Atajos de teclado", Icon::Node, &["Atajos de teclado"][..]),
                             ("Opciones de guardado", Icon::Save, &["Autoguardado", "Autoguardado incremental", "Recovery file"][..]),
                             ("Layer colors", Icon::Layers, &["Layer colors"][..]),
@@ -1411,7 +1312,15 @@ impl Editor {
                                 ui.label(tr("Tema"));save|=crate::themes::selector(ui,&mut self.studio.prefs.theme);ui.end_row();
                                 ui.label(tr("Idioma"));let mut locale=self.studio.prefs.locale();egui::ComboBox::from_id_salt("language").selected_text(locale.name()).show_ui(ui,|ui|{for language in crate::i18n::Language::ALL{if ui.selectable_value(&mut locale,language,language.name()).changed(){self.studio.prefs.language=Some(locale);save=true;}}});ui.end_row();
 
+                                ui.label(tr("Canvas scrolling"));
+                                egui::ComboBox::from_id_salt("canvas-scroll-mode").selected_text(tr(self.studio.prefs.canvas_scroll.label())).show_ui(ui, |ui| {
+                                    for mode in [crate::canvas::ScrollMode::Auto,crate::canvas::ScrollMode::Pan,crate::canvas::ScrollMode::Zoom] {
+                                        save |= ui.selectable_value(&mut self.studio.prefs.canvas_scroll,mode,tr(mode.label())).changed();
+                                    }
+                                });
+                                ui.end_row();
                             });
+                            ui.small(tr("Choose Pan if your touchpad is reported as a mouse wheel. Pinch and Ctrl+scroll always zoom."));
                         } else if self.studio.preference_category == 5 {
                             ui.heading(tr("Tablet diagnostics"));
                             let pen = &self.drawing.pen;
@@ -1524,14 +1433,14 @@ impl Editor {
                             egui::ScrollArea::vertical().max_height(340.).show(ui,|ui|{
                                 egui::Grid::new("shortcut-options").spacing([24.,7.]).striped(true).show(ui,|ui|{
                                     for (index,tool) in TOOLS.iter().enumerate(){
-                                        if *tool == Tool::Airbrush || !tool.name().to_lowercase().contains(&filter) { continue; }
+                                        if *tool == Tool::Airbrush || !crate::command_helper::matches_filter(&format!("{} {}", tool.name(), self.studio.prefs.bindings[index].label()), &filter) { continue; }
                                         ui.horizontal(|ui|{let (r,_)=ui.allocate_exact_size(Vec2::splat(20.),Sense::hover());crate::design::draw(ui.painter(),r,tool.icon(),crate::themes::muted());ui.label(tr(tool.name()));});
                                         let binding=&self.studio.prefs.bindings[index];
                                         let label=if self.studio.capture==Some(index){"…".into()}else{let s=binding.label();if s.is_empty(){"—".into()}else{s}};
                                         if ui.add_sized([110.,24.],egui::Button::new(label)).clicked(){self.studio.capture=Some(index);}ui.end_row();
                                     }
                                     for (offset,action) in crate::shortcuts::ACTIONS.iter().enumerate() {
-                                        if !tr(action.name()).to_lowercase().contains(&filter) {continue;}
+                                        if !crate::command_helper::matches_filter(&format!("{} {}", tr(action.name()), self.studio.prefs.actions[offset].label()), &filter) {continue;}
                                         let index=TOOLS.len()+offset;
                                         ui.horizontal(|ui|{let (r,_)=ui.allocate_exact_size(Vec2::splat(20.),Sense::hover());crate::design::draw(ui.painter(),r,action.icon(),crate::themes::muted());ui.label(tr(action.name()));});
                                         let binding=&self.studio.prefs.actions[offset];
@@ -1540,6 +1449,7 @@ impl Editor {
                                     }
 
                                 });
+                                self.fixed_shortcuts_ui(ui, &filter);
                             });
                             ui.add_space(12.);
                             if ui.button(tr("Restablecer atajos")).clicked(){self.studio.prefs.bindings=Preferences::default().bindings;self.studio.prefs.actions=crate::shortcuts::defaults();self.studio.capture=None;save=true;}
@@ -1588,7 +1498,7 @@ impl Editor {
                                 .chain(self.studio.prefs.actions.iter_mut())
                                 .enumerate()
                             {
-                                if j != index && *b == binding {
+                                if j != index && b.same_chord(&binding) {
                                     b.key.clear();
                                 }
                             }
@@ -1978,5 +1888,21 @@ mod chrome_tests {
                 "button {index}: {commands:?}"
             );
         }
+    }
+    #[test]
+    #[ignore = "headless keyboard preferences visual QA"]
+    fn keyboard_preferences_visual_qa() {
+        crate::manual_visuals::screenshot_setup(
+            crate::Document::default(),
+            0,
+            Tool::Brush,
+            false,
+            std::path::Path::new("target/qa/keyboard-preferences.png"),
+            |_, e| {
+                e.studio.preferences_open = true;
+                e.studio.preference_category = 1;
+                e.studio.shortcut_filter = "Ctrl+D".into();
+            },
+        );
     }
 }
