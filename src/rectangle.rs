@@ -28,6 +28,26 @@ impl Primitive {
                 .iter()
                 .all(|v| v.is_finite() && *v >= 0. && *v <= 1e7)
     }
+    fn visual_order(&self, angle: f32) -> [usize; 4] {
+        let [w, h] = self.size;
+        let points = [
+            Pos2::ZERO,
+            Pos2::new(w, 0.),
+            Pos2::new(w, h),
+            Pos2::new(0., h),
+        ]
+        .map(|p| crate::canvas::rotate(self.map(p).to_vec2(), angle));
+        let mut order = [0, 1, 2, 3];
+        order.sort_by(|&a, &b| {
+            points[a]
+                .y
+                .total_cmp(&points[b].y)
+                .then(points[a].x.total_cmp(&points[b].x))
+        });
+        order[..2].sort_by(|&a, &b| points[a].x.total_cmp(&points[b].x));
+        order[2..].sort_by(|&a, &b| points[b].x.total_cmp(&points[a].x));
+        order
+    }
     fn map(&self, p: Pos2) -> Pos2 {
         pos(self.frame[0])
             + (pos(self.frame[1]) - pos(self.frame[0])) * (p.x / self.size[0])
@@ -273,7 +293,8 @@ impl Editor {
         let Some((_, _, primitive, _)) = updates.first() else {
             return;
         };
-        let mut radii = primitive.radii;
+        let order = primitive.visual_order(self.visible_view_angle());
+        let mut radii = order.map(|i| primitive.radii[i]);
         let id = ui.scope_id().with("rectangle-corners-linked");
         let mut linked = ui
             .data(|data| data.get_temp::<bool>(id))
@@ -301,10 +322,18 @@ impl Editor {
         let updates: Vec<_> = selected_rectangles(self)
             .into_iter()
             .filter_map(|(l, m, mut primitive, mark)| {
-                if primitive.radii == radii {
+                let mut local = primitive.radii;
+                for (i, index) in primitive
+                    .visual_order(self.canvas.angle)
+                    .into_iter()
+                    .enumerate()
+                {
+                    local[index] = radii[i];
+                }
+                if primitive.radii == local {
                     return None;
                 }
-                primitive.radii = radii;
+                primitive.radii = local;
                 Some((l, m, primitive.render(&mark)))
             })
             .collect();
@@ -338,6 +367,38 @@ mod tests {
                 ..Default::default()
             },
         )
+    }
+    #[test]
+    fn visual_corners_follow_mirrored_axes_and_creation_drag_direction() {
+        for (a, b) in [
+            (Pos2::ZERO, Pos2::new(200., 100.)),
+            (Pos2::new(200., 100.), Pos2::ZERO),
+            (Pos2::new(0., 100.), Pos2::new(200., 0.)),
+        ] {
+            let mark = create(a, b, [10., 20., 30., 40.], &shape());
+            let primitive = mark.style.rounded_rectangle.as_ref().unwrap();
+            assert_eq!(primitive.visual_order(0.), [0, 1, 2, 3]);
+            let mirror = crate::vector::transform(&mark, |p| Pos2::new(-p.x, p.y));
+            assert_eq!(
+                mirror
+                    .style
+                    .rounded_rectangle
+                    .as_ref()
+                    .unwrap()
+                    .visual_order(0.),
+                [1, 0, 3, 2]
+            );
+            let mirror = crate::vector::transform(&mark, |p| Pos2::new(p.x, -p.y));
+            assert_eq!(
+                mirror
+                    .style
+                    .rounded_rectangle
+                    .as_ref()
+                    .unwrap()
+                    .visual_order(0.),
+                [3, 2, 1, 0]
+            );
+        }
     }
     #[test]
     fn independent_radii_clamp_without_crossing_and_preserve_style() {

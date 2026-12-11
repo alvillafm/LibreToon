@@ -20,7 +20,8 @@ pub(crate) fn gestures(tool: Tool) -> &'static [Hint] {
             ),
         ],
         Tool::Object => &[
-            ("Click / drag", "Select or move artwork"),
+            ("Click / drag", "Select an object or local group"),
+            ("Properties", "Group artwork or adjust its appearance"),
             (
                 "Arrows / Shift + arrows",
                 "Move selection by 1 / 10 document pixels",

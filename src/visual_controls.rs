@@ -335,28 +335,51 @@ impl Editor {
         }
     }
     pub fn motion_transform_ui(&mut self, ui: &mut egui::Ui) {
-        let ids = self.canvas.selected.clone();
-        let (l, m) = ids[0];
+        let ids: Vec<_> = self
+            .canvas
+            .selected
+            .iter()
+            .copied()
+            .filter(|&(l, m)| {
+                self.doc.layers.get(l).is_some_and(|layer| {
+                    layer.visible
+                        && !layer.options.locked
+                        && layer.frames.get(self.frame).is_some_and(|f| m < f.len())
+                })
+            })
+            .collect();
+        let Some(&(l, m)) = ids.first() else {
+            return;
+        };
         let evaluated = crate::animation::marks(&self.doc.layers[l], self.frame);
         let Some(mark) = evaluated.get(m) else {
             return;
         };
-        let center = crate::vector::control_bounds(mark).center();
-        // Frame-local marks have no stable correspondence by index.
-        let track = mark.style.track;
-        let frozen = self.property_reference(("object-transform", self.frame, &ids));
-        let reference = frozen.unwrap_or(&self.doc);
-        let anchor = if track == 0 {
-            frozen.and_then(|doc| doc.layers[l].frames[self.frame].get(m))
+        let (sx, sy, angle) = if self.canvas.partial.is_empty() {
+            mark.style
+                .object_transform
+                .as_deref()
+                .map_or((1., 1., 0.), |t| t.components())
         } else {
-            reference.layers[l].frames[0]
-                .iter()
-                .find(|reference| reference.style.track == track)
+            (1., 1., 0.)
         };
-        let matrix = anchor.map_or([1., 0., 0., 1.], |a| crate::animation::delta(a, mark));
-        let sx = Vec2::new(matrix[0], matrix[1]).length().max(0.001);
-        let sy = (matrix[0] * matrix[3] - matrix[1] * matrix[2]) / sx;
-        let angle = matrix[1].atan2(matrix[0]).to_degrees();
+        let mut bounds = Rect::NOTHING;
+        let mut poses = std::collections::BTreeMap::new();
+        for &(l, m) in &ids {
+            let marks = poses
+                .entry(l)
+                .or_insert_with(|| crate::animation::marks(&self.doc.layers[l], self.frame));
+            let parts = self.canvas.partial.get(&(l, m)).map_or_else(
+                || std::slice::from_ref(&marks[m]),
+                |(_, inside)| inside.as_slice(),
+            );
+            for part in parts {
+                bounds = bounds.union(crate::vector::control_bounds(
+                    &self.depth_mark(part, l, self.layer),
+                ));
+            }
+        }
+        let center = bounds.center();
         let mut values = [center.x, center.y, angle, sx * 100., sy * 100.];
         let mut edited = [false; 5];
         egui::Grid::new("motion-transform")
@@ -370,7 +393,11 @@ impl Editor {
                     edited[i] = ui
                         .add(
                             egui::DragValue::new(&mut values[i])
-                                .range(if i >= 3 { 1. ..=10000. } else { -1e6..=1e6 })
+                                .range(if i >= 3 {
+                                    -10000. ..=10000.
+                                } else {
+                                    -1e6..=1e6
+                                })
                                 .clamp_existing_to_range(false)
                                 .speed(0.5),
                         )
@@ -380,30 +407,51 @@ impl Editor {
             });
         if edited.iter().any(|&changed| changed) {
             self.begin_property_edit(("object-transform", self.frame, &ids));
+            let mut state = std::mem::take(&mut self.canvas);
+            if state.partial.is_empty() {
+                self.materialize_motion(&ids);
+            } else {
+                self.materialize_fragments(&mut state);
+            }
+            let ids = state.selected.clone();
+            self.canvas = state;
             self.autokey_motion(&ids);
             let translation = Vec2::new(values[0] - center.x, values[1] - center.y);
             let scale = Vec2::new(
                 if edited[3] {
-                    values[3] / (sx * 100.)
+                    (if values[3].abs() < 0.01 {
+                        0.01
+                    } else {
+                        values[3]
+                    }) / (sx * 100.).max(0.01)
                 } else {
                     1.
                 },
                 if edited[4] && sy.abs() >= 0.0001 {
-                    values[4] / (sy * 100.)
+                    (if values[4].abs() < 0.01 {
+                        0.01
+                    } else {
+                        values[4]
+                    }) / (sy * 100.)
                 } else {
                     1.
                 },
             );
-            let rotation = (values[2] - angle).to_radians();
+            let rotation = if edited[2] {
+                (values[2] - angle).to_radians()
+            } else {
+                0.
+            };
             for &(l, m) in &ids {
                 if self.doc.layers[l].options.locked {
                     continue;
                 }
-                let original = self.doc.layers[l].frames[self.frame][m].clone();
-                self.doc.layers[l].frames[self.frame][m] =
-                    crate::vector::transform(&original, |p| {
-                        center + crate::canvas::rotate((p - center) * scale, rotation) + translation
-                    });
+                let original =
+                    self.depth_mark(&self.doc.layers[l].frames[self.frame][m], l, self.layer);
+                let changed = crate::vector::transform(&original, |p| {
+                    center + crate::canvas::rotate((p - center) * scale, rotation) + translation
+                });
+                self.doc.layers[l].frames[self.frame][m] = self.depth_mark(&changed, self.layer, l);
             }
             self.canvas.selected = ids;
             self.recover();

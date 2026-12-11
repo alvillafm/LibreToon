@@ -864,79 +864,89 @@ impl Editor {
                 .min_size(140.)
                 .show(ui, |ui| self.layer_objects_ui(ui));
         }
-        egui::Panel::right("properties")
-            .default_size(370.)
-            .min_size(245.)
-            .max_size((ui.available_width() * 0.5).clamp(245., 650.))
-            .resizable(true)
-            .show(ui, |ui| {
-                ui.horizontal_wrapped(|ui| {
-                    if button(
-                        ui,
-                        Icon::Settings,
-                        "Propiedades",
-                        "Propiedades",
-                        !self.feature.library && !self.clips.open && !self.studio.palette.open,
-                        true,
-                    )
-                    .clicked()
-                    {
-                        self.feature.library = false;
-                        self.clips.open = false;
-                        self.studio.palette.open = false;
-                    }
-                    if button(
-                        ui,
-                        Icon::Library,
-                        "Biblioteca",
-                        "Biblioteca",
-                        self.feature.library && !self.clips.open && !self.studio.palette.open,
-                        true,
-                    )
-                    .clicked()
-                    {
-                        self.feature.library = true;
-                        self.clips.open = false;
-                        self.studio.palette.open = false;
-                    }
-                    if button(
-                        ui,
-                        Icon::Film,
-                        "Animation",
-                        "Animation Manager",
-                        self.clips.open && !self.studio.palette.open,
-                        true,
-                    )
-                    .clicked()
-                    {
-                        self.clips.open = true;
-                        self.studio.palette.open = false;
-                    }
-                    if button(
-                        ui,
-                        Icon::Eyedropper,
-                        "Color",
-                        "Color palettes",
-                        self.studio.palette.open,
-                        true,
-                    )
-                    .clicked()
-                    {
-                        self.studio.palette.open = true;
+        if !self.studio.prefs.sidebar_hidden {
+            egui::Panel::right("properties")
+                .default_size(370.)
+                .min_size(245.)
+                .max_size((ui.available_width() * 0.5).clamp(245., 650.))
+                .resizable(true)
+                .show(ui, |ui| {
+                    ui.horizontal_wrapped(|ui| {
+                        if ui
+                            .small_button("›")
+                            .on_hover_text("Hide panel · Ctrl/Cmd+Shift+P")
+                            .clicked()
+                        {
+                            self.studio.prefs.sidebar_hidden = true;
+                        }
+                        if button(
+                            ui,
+                            Icon::Settings,
+                            "Propiedades",
+                            "Propiedades",
+                            !self.feature.library && !self.clips.open && !self.studio.palette.open,
+                            true,
+                        )
+                        .clicked()
+                        {
+                            self.feature.library = false;
+                            self.clips.open = false;
+                            self.studio.palette.open = false;
+                        }
+                        if button(
+                            ui,
+                            Icon::Library,
+                            "Biblioteca",
+                            "Biblioteca",
+                            self.feature.library && !self.clips.open && !self.studio.palette.open,
+                            true,
+                        )
+                        .clicked()
+                        {
+                            self.feature.library = true;
+                            self.clips.open = false;
+                            self.studio.palette.open = false;
+                        }
+                        if button(
+                            ui,
+                            Icon::Film,
+                            "Animation",
+                            "Animation Manager",
+                            self.clips.open && !self.studio.palette.open,
+                            true,
+                        )
+                        .clicked()
+                        {
+                            self.clips.open = true;
+                            self.studio.palette.open = false;
+                        }
+                        if button(
+                            ui,
+                            Icon::Eyedropper,
+                            "Color",
+                            "Color palettes",
+                            self.studio.palette.open,
+                            true,
+                        )
+                        .clicked()
+                        {
+                            self.studio.palette.open = true;
+                        }
+                    });
+                    ui.separator();
+                    if self.studio.palette.open {
+                        self.palette_ui(ui);
+                    } else if self.clips.open {
+                        self.animation_manager_ui(ui);
+                    } else if self.feature.library {
+                        self.library_ui(ui);
+                    } else {
+                        self.properties_ui(ui);
                     }
                 });
-                ui.separator();
-                if self.studio.palette.open {
-                    self.palette_ui(ui);
-                } else if self.clips.open {
-                    self.animation_manager_ui(ui);
-                } else if self.feature.library {
-                    self.library_ui(ui);
-                } else {
-                    self.properties_ui(ui);
-                }
-            });
+        }
         self.sequencer(ui);
+        self.property_channels_window(&ctx);
         self.finish_animation_clip_ui(&ctx);
         self.animation_clip_dialog(&ctx);
         self.grid_settings_ui(&ctx);
@@ -1020,6 +1030,18 @@ impl Editor {
                                 self.depth.hide_blur = !self.depth.hide_blur;
                                 ui.ctx().request_repaint();
                             }
+                        }
+                        if button(
+                            ui,
+                            Icon::Settings,
+                            "",
+                            "Show / Hide Properties panel · Ctrl/Cmd+Shift+P",
+                            !self.studio.prefs.sidebar_hidden,
+                            true,
+                        )
+                        .clicked()
+                        {
+                            self.studio.prefs.sidebar_hidden ^= true;
                         }
                         if button(
                             ui,

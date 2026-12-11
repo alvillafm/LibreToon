@@ -329,6 +329,7 @@ impl Editor {
                 return;
             }
             self.shape_mask_properties(ui);
+            self.drawing_mode_ui(ui);
             self.drawing_options(ui);
             self.fill_outline_link_ui(ui);
             self.object_align_ui(ui);
@@ -339,6 +340,9 @@ impl Editor {
             self.tool_options_ui(ui);
             self.node_properties(ui);
             self.order_properties_ui(ui);
+            self.local_group_ui(ui);
+            self.appearance_ui(ui);
+            self.property_channels_button(ui);
             self.advanced_properties(ui);
             if self.canvas.selected.first().is_some_and(|&(l, m)| {
                 self.doc.layers[l].frames[self.frame][m]

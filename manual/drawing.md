@@ -119,3 +119,32 @@ With a selection tool or Free Transform active, press an **arrow key** to move t
 ## Adding an outline to an existing fill
 
 Select a vector shape and choose **Properties → Stroke → Add stroke**. It uses the current stroke color, width and profile, preserving the fill, its gradient and any rectangle/oval parameters. Existing outlines in a mixed selection retain their style. The new outline follows linked-fill boundary updates, and one Undo restores the fill-only shape.
+
+
+## Object Drawing and Merge Drawing
+
+The **Drawing mode** buttons in the drawing tool Properties choose how new vector artwork interacts with existing fills:
+
+- **Object** (default) keeps each new shape independent. Overlapping shapes hide each other according to their drawing order; they do not erase each other. No symbol or library asset is created.
+- **Merge** is destructive painting. New fills replace covered areas of unprotected artwork; compatible same-color fills can become one region. Intersecting primitives may become ordinary editable paths. Undo restores the previous geometry. Existing outlines are retained.
+
+Changing modes affects new drawing. Select older artwork and enable **Protect from merge drawing** to keep it independent, or disable that option to allow future Merge painting to cut it. Fill Brush, Shade Brush, Light Brush and Bucket keep their specialized painting behaviour.
+
+Use **Object Selection (G)** to move one protected object without selecting its touching neighbours. Use **Group / Ungroup** in Properties for a local group on the same layer, without adding anything to the Library. Selection and Object Selection can move a group together. Area selection and node editing remain available for intentional geometry edits.
+
+## Object appearance
+
+Select a whole vector object, symbol or local group and open **Properties → Appearance**:
+
+- **Opacity** fades the artwork.
+- **Brightness** darkens toward black or brightens toward white.
+- **Tint** chooses a color; **Tint amount** mixes it with the original colors.
+- **Reset appearance** restores the original colors and opacity.
+
+These adjustments leave original fills, strokes, gradient stops and linked palette colors intact. Multiple selected objects receive only the controls you change. Appearance values interpolate between motion or shape tween keys. The controls apply to vector artwork and symbols; raster/video effects remain separate.
+
+## Transform values and workspace space
+
+Object scale and rotation retain a persistent reference through subsequent edits and native saves. A finished scale edit therefore remains visible as its resulting percentage instead of resetting to 100%. Partial area selections become ordinary path fragments only when transformed; Undo restores the original primitive.
+
+**Ctrl/Cmd+0** fits and centres the stage and resets viewport rotation. It does not edit an animated camera. **Ctrl/Cmd+Shift+P** hides or restores the right panel. The viewport toolbar also has a panel toggle, and **View → Properties panel** restores it at any time. All three new tool/action bindings are configurable in Preferences.

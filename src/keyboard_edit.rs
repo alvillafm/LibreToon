@@ -110,6 +110,7 @@ impl Editor {
             }
             return;
         }
+        let delta = crate::canvas::rotate(delta, -self.visible_view_angle());
         let mut state = std::mem::take(&mut self.canvas);
         let continuing = state
             .nudge
@@ -193,6 +194,19 @@ mod tests {
     }
     fn center(e: &Editor) -> Pos2 {
         crate::vector::control_bounds(&e.doc.layers[0].frames[0][0]).center()
+    }
+    #[test]
+    fn arrow_movement_follows_the_screen_when_view_is_rotated() {
+        for angle in [0., std::f32::consts::FRAC_PI_2, std::f32::consts::PI] {
+            let ctx = egui::Context::default();
+            let mut e = setup(&ctx);
+            e.canvas.angle = angle;
+            e.canvas.selected = vec![(0, 0)];
+            let before = center(&e);
+            tick(&ctx, &mut e, vec![key(Key::ArrowLeft, true, false, false)]);
+            let visible = crate::canvas::rotate(center(&e) - before, angle);
+            assert!((visible.x + 1.).abs() < 0.001 && visible.y.abs() < 0.001);
+        }
     }
     #[test]
     fn arrows_after_canvas_click_use_document_pixels_and_undo_a_held_gesture_once() {

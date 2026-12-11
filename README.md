@@ -48,6 +48,9 @@
 - **RefTool** for floating visual references and color sampling, plus a **poseable 3D mannequin** with joint rotation controls.
 - **Tablet Diagnostics** to inspect pressure, input source and stylus state.
 
+- **Object / Merge drawing modes**, protected local groups without library assets, and non-destructive per-object opacity, brightness and tint.
+- **Persistent transform percentages**, Object Selection on G, Ctrl/Cmd+0 to fit the stage and Ctrl/Cmd+Shift+P to hide the right panel.
+
 ### Bézier and vector editing
 
 - **Corner, Smooth, Symmetric and Automatic anchors**, saved with the artwork. Keep tangent handles aligned, mirror their lengths, or break their linkage for sharp corners.

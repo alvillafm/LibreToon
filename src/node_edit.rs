@@ -423,6 +423,7 @@ pub(crate) fn join(
     let mut style_b = b.style.clone();
     for style in [&mut style_a, &mut style_b] {
         style.track = 0;
+        style.object_transform = None;
         style.primitive = false;
         style.linked_outline_fill = false;
         style.start_cap = Default::default();

@@ -1065,6 +1065,10 @@ impl Editor {
             self.floating_character_tools(ui.ctx(), timeline.response.rect, canvas);
             return;
         }
+        if self.animation.storyboard_open {
+            self.storyboard_ui(ui);
+            return;
+        }
         let timeline = egui::Panel::bottom("timeline")
             .default_size(300.)
             .min_size(timeline_min)
@@ -1077,6 +1081,7 @@ impl Editor {
                 let available_width = ui.available_width();
                 let mut fit = false;
                 ui.horizontal(|ui| {
+                    if button(ui,Icon::Film,"Storyboard","Overview of scenes and movie timing",false,true).clicked(){self.animation.storyboard_open=true;}
                     ui.label(egui::RichText::new(tr("TIMELINE")).size(10.).color(crate::themes::muted()));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if button(ui, Icon::CommandHelper, "COMMAND HELPER", "Show tool shortcuts", self.studio.command_helper, true).clicked() {

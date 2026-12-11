@@ -351,6 +351,7 @@ pub struct State {
     pub(crate) rig_channels_open: bool,
     pub(crate) frame_workflow: crate::frame_workflow::State,
     pub scenes_open: bool,
+    pub(crate) storyboard_open: bool,
     pub scene_rename: Option<u64>,
     pub scene_delete: Option<u64>,
     pub scene_drag: Option<usize>,
@@ -855,6 +856,7 @@ pub fn interpolate(a: &Mark, b: &Mark, t: f32, curve: &Curve) -> Mark {
     if let (Some(first), Some(last)) = (out.style.instance.as_mut(), b.style.instance.as_ref()) {
         first.first = (first.first as f32 * (1. - t) + last.first as f32 * t).round() as usize;
     }
+    out.style.appearance = a.style.appearance.mix(b.style.appearance, t);
     let identity = [1., 1., 1., 1., 0., 0., 0., 0.];
     if a.style.instance_color.is_some() || b.style.instance_color.is_some() {
         let first = a.style.instance_color.unwrap_or(identity);
@@ -882,6 +884,9 @@ pub fn segment(layer: &Layer, frame: usize) -> Option<(usize, usize, &Tween)> {
     (a < b).then_some((a, b, span))
 }
 pub fn marks(layer: &Layer, frame: usize) -> SharedVec<Mark> {
+    crate::property_channels::evaluate(layer, frame, base_marks(layer, frame))
+}
+fn base_marks(layer: &Layer, frame: usize) -> SharedVec<Mark> {
     if layer.frames.is_empty() {
         return Default::default();
     }
@@ -1125,6 +1130,7 @@ pub(crate) fn morph(a: &Mark, b: &Mark, t: f32) -> Mark {
             width: mix(a.width, b.width),
         })
         .collect();
+    out.style.appearance = a.style.appearance.mix(b.style.appearance, t);
     out.color = color(a.color, b.color);
     out.fill = a.fill.zip(b.fill).map(|(a, b)| color(a, b));
     if a.style.palette_fill != b.style.palette_fill {

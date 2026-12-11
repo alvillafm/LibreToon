@@ -11,3 +11,12 @@
 Use **.ltoon** for editable projects. FLA import retains supported artwork and reports omitted or approximated features. FLA export is experimental. LibreToon also exports PNG sequences, sprite sheets, SVG, and video formats including MP4, MKV, AVI, MOV and GIF.
 
 If video export asks for FFmpeg, use the setup prompt or choose an existing executable. If the canvas is slow with lighting or post-processing, reduce viewport quality or prepare the preview for the range you are reviewing.
+
+
+| Default shortcut | Action |
+| --- | --- |
+| G | Object Selection |
+| Ctrl/Cmd+0 | Fit and centre the stage |
+| Ctrl/Cmd+Shift+P | Hide / show the right Properties panel |
+
+Custom shortcuts can override these defaults. Existing custom assignments are preserved when upgrading.

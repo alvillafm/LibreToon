@@ -1192,6 +1192,7 @@ impl Editor {
             if !handled_delete
                 && ctx.input(|i| i.key_pressed(egui::Key::Delete))
                 && !state.selected.is_empty()
+                && self.can_quick_copy(&state.selected)
             {
                 if state
                     .selected
@@ -1213,6 +1214,7 @@ impl Editor {
             }
             if ctx.input(|i| i.modifiers.command && i.key_pressed(egui::Key::D))
                 && !state.selected.is_empty()
+                && self.can_quick_copy(&state.selected)
             {
                 if state
                     .selected
@@ -1221,24 +1223,27 @@ impl Editor {
                 {
                     self.checkpoint();
                 }
+                let drawable: Vec<_> = state
+                    .selected
+                    .iter()
+                    .copied()
+                    .filter(|(l, _)| !self.doc.layers[*l].options.animation_track)
+                    .collect();
+                let clips: Vec<_> = state
+                    .selected
+                    .iter()
+                    .map(|(l, _)| *l)
+                    .filter(|l| self.doc.layers[*l].options.animation_track)
+                    .collect();
+                for l in clips {
+                    self.queue_animation_clip_duplicate(l);
+                }
+                let originals = self.quick_copy_selection(&drawable, &state.partial);
                 let mut selected = vec![];
-                for &(l, m) in &state.selected {
-                    if self.queue_animation_clip_duplicate(l) {
-                        continue;
-                    }
-                    let source = state.partial.get(&(l, m)).map_or_else(
-                        || std::slice::from_ref(&self.doc.layers[l].frames[self.frame][m]),
-                        |(_, inside)| inside.as_slice(),
-                    );
-                    let copies: Vec<_> = source
-                        .iter()
-                        .map(|mark| {
-                            transformed(mark, Pos2::ZERO, Vec2::splat(1.), 0., Vec2::splat(15.))
-                        })
-                        .collect();
-                    let index = self.doc.layers[l].frames[self.frame].len();
-                    selected.extend((index..index + copies.len()).map(|m| (l, m)));
-                    self.doc.layers[l].frames[self.frame].extend(copies);
+                for ((l, m), mark) in originals {
+                    self.doc.layers[l].frames[self.frame][m] =
+                        transformed(&mark, Pos2::ZERO, Vec2::splat(1.), 0., Vec2::splat(15.));
+                    selected.push((l, m));
                 }
                 state.partial.clear();
                 state.selected = selected;
@@ -1531,7 +1536,12 @@ impl Editor {
                         }
                     }
                     if let Some(mut id) = found {
-                        if tool == Tool::Object {
+                        if tool == Tool::Object
+                            || self.doc.layers[id.0].frames[self.frame][id.1]
+                                .style
+                                .drawing_group
+                                .is_some()
+                        {
                             if shift && state.selected.contains(&id) {
                                 toggle_on_click = Some(id);
                                 op = Some(Operation::Move);
@@ -2267,7 +2277,12 @@ impl Editor {
                         if d.changed {
                             self.recover();
                         } else if let Some(id) = d.toggle_on_click {
-                            if tool == Tool::Object {
+                            if tool == Tool::Object
+                                || self.doc.layers[id.0].frames[self.frame][id.1]
+                                    .style
+                                    .drawing_group
+                                    .is_some()
+                            {
                                 let mut connected = Canvas::default();
                                 self.select_connected_object(&mut connected, id, false);
                                 state

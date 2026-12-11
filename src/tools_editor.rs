@@ -291,6 +291,8 @@ impl Editor {
                         // the source stays parametric until an edit is committed.
                         for part in outside.iter_mut().chain(&mut inside) {
                             part.style.primitive = false;
+                            part.style.object_transform = None;
+                            part.style.drawing_group = None;
                             part.style.rounded_rectangle = None;
                             part.style.oval = None;
                             part.style.linked_outline_fill = false;
@@ -674,6 +676,20 @@ impl Editor {
         }
     }
     pub fn commit_paint(&mut self, layer: usize, frame: usize, marks: Vec<Mark>) {
+        let object = self.studio.prefs.drawing_mode == crate::object_workflow::DrawingMode::Object
+            && !matches!(
+                self.tool,
+                Tool::FillBrush | Tool::ShadeBrush | Tool::LightBrush | Tool::Bucket
+            );
+        self.commit_paint_mode(layer, frame, marks, object);
+    }
+    pub(crate) fn commit_paint_mode(
+        &mut self,
+        layer: usize,
+        frame: usize,
+        marks: Vec<Mark>,
+        object: bool,
+    ) {
         if self.doc.layers[layer].options.mannequin.is_some()
             || crate::post::is_adjustment(&self.doc.layers[layer])
         {
@@ -684,7 +700,18 @@ impl Editor {
         }
         self.materialize_motion(&[(layer, 0)]);
         self.prepare_paint_key(layer, frame);
-        let composed = crate::editing::compose(&self.doc.layers[layer].frames[frame], marks);
+        let marks = marks
+            .into_iter()
+            .map(|mut mark| {
+                mark.style.object_drawing = object;
+                mark
+            })
+            .collect();
+        let composed = crate::editing::compose_drawing(
+            &self.doc.layers[layer].frames[frame],
+            marks,
+            self.studio.prefs.drawing_mode == crate::object_workflow::DrawingMode::Merge,
+        );
         self.doc.layers[layer].frames[frame] = composed.into();
     }
     pub fn select_connected_object(&self, state: &mut Canvas, seed: (usize, usize), add: bool) {
@@ -716,6 +743,27 @@ impl Editor {
             }
             area
         };
+        if let Some(group) = marks[seed.1].style.drawing_group.filter(|_| !strokes_only) {
+            if !add {
+                state.clear_selection();
+            }
+            for (m, mark) in marks.iter().enumerate() {
+                if mark.style.drawing_group == Some(group) && !state.selected.contains(&(seed.0, m))
+                {
+                    state.selected.push((seed.0, m));
+                }
+            }
+            return;
+        }
+        if marks[seed.1].style.object_drawing && !strokes_only {
+            if !add {
+                state.clear_selection();
+            }
+            if !state.selected.contains(&seed) {
+                state.selected.push(seed);
+            }
+            return;
+        }
         let spatial = crate::spatial::Index::new(
             marks
                 .iter()
@@ -734,6 +782,7 @@ impl Editor {
                 .clone();
             for j in spatial.query(bounds) {
                 if visited[j]
+                    || (!strokes_only && marks[j].style.object_drawing)
                     || (strokes_only && !marks[j].stroke)
                     || !crate::features::object_visible(
                         &self.doc.layers[seed.0],

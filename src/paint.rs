@@ -414,7 +414,15 @@ fn draw_prepared(
             if points.len() == 1 {
                 p.circle_filled(points[0], width / 2., ink);
             } else if points.len() > 1 {
-                p.add(egui::Shape::line(points.clone(), Stroke::new(width, ink)));
+                if mark.closed || mark.rectangle {
+                    let mut contour = points.clone();
+                    if contour.first() == contour.last() {
+                        contour.pop();
+                    }
+                    p.add(egui::Shape::closed_line(contour, Stroke::new(width, ink)));
+                } else {
+                    p.add(egui::Shape::line(points.clone(), Stroke::new(width, ink)));
+                }
                 if !mark.closed && !mark.rectangle && points.first() != points.last() {
                     p.circle_filled(points[0], width / 2., ink);
                     p.circle_filled(*points.last().unwrap(), width / 2., ink);
@@ -1087,6 +1095,40 @@ pub fn weight_overlay(
 #[cfg(test)]
 mod bucket_edge_regressions {
     use super::*;
+    #[test]
+    fn seven_pixel_rectangle_uses_a_closed_join_at_the_first_corner() {
+        let ctx = egui::Context::default();
+        let mark = crate::rectangle::create(
+            Pos2::new(20., 20.),
+            Pos2::new(180., 140.),
+            [0.; 4],
+            &Mark {
+                width: 7.,
+                ..Default::default()
+            },
+        );
+        let mut out = ctx.run_ui(Default::default(), |ui| {
+            draw(
+                ui.painter(),
+                &mark,
+                View {
+                    center: Pos2::ZERO,
+                    stage_center: Pos2::ZERO,
+                    scale: 1.,
+                    angle: 0.,
+                },
+                false,
+                false,
+                None,
+            );
+        });
+        assert!(
+            out.shapes
+                .iter()
+                .any(|s| matches!(&s.shape,egui::Shape::Path(p) if p.closed && p.stroke.width==7.))
+        );
+        out.textures_delta.clear();
+    }
     #[test]
     fn bucket_render_vertices_do_not_expand_outside_the_fill_face() {
         let ctx = egui::Context::default();

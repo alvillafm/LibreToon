@@ -39,8 +39,13 @@ impl Editor {
             }
         }
         let mut boundaries = std::collections::HashMap::new();
+        let mut groups = std::collections::HashMap::new();
         let mut result = Vec::new();
         for (l, mut mark) in prepared {
+            if let Some(group) = mark.style.drawing_group {
+                mark.style.drawing_group =
+                    Some(*groups.entry(group).or_insert_with(crate::features::id));
+            }
             let old = mark.style.track;
             let track = crate::features::id();
             if let Some(mut binding) = self

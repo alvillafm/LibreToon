@@ -531,6 +531,14 @@ pub fn split_rect(mark: &Mark, rect: Rect) -> (Vec<Mark>, Vec<Mark>) {
 }
 pub fn transform(mark: &Mark, mut f: impl FnMut(Pos2) -> Pos2) -> Mark {
     let mut out = mark.clone();
+    let mut transform = mark
+        .style
+        .object_transform
+        .as_deref()
+        .cloned()
+        .unwrap_or_else(|| crate::object_workflow::Transform::from_mark(mark));
+    transform.frame = transform.frame.map(|p| xy(f(pos(p))));
+    out.style.object_transform = Some(Box::new(transform));
     if let Some(boundary) = out.style.fill_boundary.as_mut() {
         boundary.transform(&mut f);
     }

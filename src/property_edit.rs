@@ -10,16 +10,6 @@ pub(crate) struct Edit {
     selection: Vec<(usize, usize)>,
 }
 impl Editor {
-    pub(crate) fn property_reference(
-        &self,
-        id: impl std::hash::Hash + std::fmt::Debug,
-    ) -> Option<&Document> {
-        let id = egui::Id::unique(id);
-        self.property_edit
-            .as_ref()
-            .filter(|edit| edit.id == id)
-            .map(|edit| &edit.original)
-    }
     pub(crate) fn begin_property_edit(&mut self, id: impl std::hash::Hash + std::fmt::Debug) {
         let id = egui::Id::unique(id);
         if self
@@ -128,6 +118,18 @@ mod tests {
             "scale gesture produced width {width}"
         );
         assert_eq!(e.undo.len(), 1);
+        for _ in 0..3 {
+            let out = tick(&mut e, vec![]);
+            let scale = e.doc.layers[0].frames[0][0]
+                .style
+                .object_transform
+                .as_ref()
+                .unwrap()
+                .components()
+                .0;
+            assert!((scale * 100. - 120.).abs() < 1.5);
+            assert!(out.shapes.iter().any(|s| matches!(&s.shape, egui::Shape::Text(t) if t.galley.job.text.parse::<f32>().is_ok_and(|v| (v-120.).abs()<1.5))));
+        }
         e.history(false);
         assert_eq!(serde_json::to_value(&e.doc).unwrap(), original);
     }

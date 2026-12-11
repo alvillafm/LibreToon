@@ -161,6 +161,8 @@ impl LayerColor {
 #[derive(Serialize, Deserialize)]
 #[serde(default)]
 pub struct Preferences {
+    pub(crate) drawing_mode: crate::object_workflow::DrawingMode,
+    pub(crate) sidebar_hidden: bool,
     pub view: crate::view_options::Config,
     #[serde(skip_serializing)]
     pub spanish: bool,
@@ -207,10 +209,12 @@ impl Preferences {
 impl Default for Preferences {
     fn default() -> Self {
         let defaults = [
-            "V", "", "L", "", "", "Q", "M", "B", "", "", "", "E", "K", "I", "Y", "P", "A", "W",
+            "V", "G", "L", "", "", "Q", "M", "B", "", "", "", "E", "K", "I", "Y", "P", "A", "W",
             "N", "R", "O", "", "H", "Z", "", "", "S", "", "", "T", "", "", "", "", "",
         ];
         Self {
+            drawing_mode: Default::default(),
+            sidebar_hidden: false,
             view: Default::default(),
             spanish: false,
             language: None,
@@ -237,7 +241,7 @@ impl Default for Preferences {
                 .map(|(i, _)| Binding::new(defaults.get(i).copied().unwrap_or("")))
                 .collect(),
             actions: crate::shortcuts::defaults(),
-            shortcut_defaults_version: 1,
+            shortcut_defaults_version: 2,
             dpi: 96.,
             ffmpeg: String::new(),
         }
@@ -309,7 +313,11 @@ impl Studio {
         let defaults = crate::shortcuts::defaults();
         for (index, binding) in defaults.into_iter().enumerate() {
             if index >= prefs.actions.len() {
-                prefs.actions.push(binding);
+                prefs.actions.push(if prefs.shortcut_defaults_version < 2 {
+                    Binding::new("")
+                } else {
+                    binding
+                });
             }
         }
         prefs.actions.truncate(crate::shortcuts::ACTIONS.len());
@@ -882,7 +890,7 @@ impl Editor {
             .flat_map(|m| crate::features::clip_to(m, &mask))
             .collect();
         let parts = self.prepare_style(parts);
-        self.commit_paint(self.layer, self.frame, parts);
+        self.commit_paint_mode(self.layer, self.frame, parts, false);
     }
     pub fn tone_paint(&mut self, brush: Vec<Mark>, light: bool) {
         use geo::BooleanOps;

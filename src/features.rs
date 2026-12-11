@@ -129,6 +129,14 @@ pub struct Instance {
 #[serde(default)]
 pub struct MarkStyle {
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) object_transform: Option<Box<crate::object_workflow::Transform>>,
+    #[serde(skip_serializing_if = "crate::object_workflow::Appearance::is_default")]
+    pub(crate) appearance: crate::object_workflow::Appearance,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) object_drawing: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) drawing_group: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) rounded_rectangle: Option<Box<crate::rectangle::Primitive>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) oval: Option<Box<crate::oval::Primitive>>,
@@ -236,6 +244,7 @@ impl ObjectFolder {
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct LayerOptions {
+    pub(crate) property_channels: SharedVec<crate::property_channels::Object>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) character_piece: Option<crate::character::Piece>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
@@ -283,6 +292,7 @@ pub struct LayerOptions {
 impl Default for LayerOptions {
     fn default() -> Self {
         Self {
+            property_channels: Default::default(),
             character_piece: None,
             rig_check_tweens: false,
             composition: Default::default(),
@@ -419,6 +429,8 @@ impl Default for Perspective {
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ProjectExtras {
+    #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub(crate) storyboard_notes: std::collections::BTreeMap<u64, String>,
     #[serde(skip_serializing_if = "SharedVec::is_empty")]
     pub(crate) palette: SharedVec<crate::palette::Swatch>,
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
@@ -733,6 +745,7 @@ fn expand(
             mouth.as_ref(),
         );
         for mut m in resolved.into_iter().map(|(_, _, mark)| mark).chain(eyes) {
+            mark.style.appearance.apply(&mut m);
             if let Some(c) = mark.style.instance_color {
                 apply_color(&mut m, c);
             }
@@ -743,7 +756,11 @@ fn expand(
             }
         }
     } else {
-        out.push(mark.clone());
+        let mut mark = mark.clone();
+        let appearance = mark.style.appearance;
+        mark.style.appearance = Default::default();
+        appearance.apply(&mut mark);
+        out.push(mark);
     }
 }
 pub fn ink(marks: &[Mark]) -> geo::MultiPolygon<f64> {
@@ -1364,6 +1381,13 @@ fn validate_resources(doc: &Document) -> Result<(), String> {
             {
                 return Err("Invalid layer or exposure timeline".into());
             }
+            if layer.options.property_channels.len() > 10000
+                || layer.options.property_channels.iter().any(|o| {
+                    o.track == 0 || o.channels.len() > 8 || o.channels.iter().any(|c| !c.valid())
+                })
+            {
+                return Err("Invalid absolute property channels".into());
+            }
             for mark in layer
                 .frames
                 .iter()
@@ -1376,6 +1400,15 @@ fn validate_resources(doc: &Document) -> Result<(), String> {
                     .is_some_and(|c| c.iter().any(|v| !v.is_finite() || v.abs() > 1e7))
                 {
                     return Err("Invalid instance color transform".into());
+                }
+                if !mark.style.appearance.valid()
+                    || mark
+                        .style
+                        .object_transform
+                        .as_ref()
+                        .is_some_and(|t| !t.valid())
+                {
+                    return Err("Invalid object appearance or transform".into());
                 }
                 let keys = &mark.style.mouth_keys;
                 if keys.len() > 10_000

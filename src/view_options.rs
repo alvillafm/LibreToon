@@ -103,6 +103,20 @@ fn row(ui: &mut egui::Ui, icon: Icon, label: &str, on: bool) -> bool {
 }
 impl Editor {
     pub(crate) fn view_menu(&mut self, ui: &mut egui::Ui) {
+        if row(ui, Icon::Fit, "Fit canvas · Ctrl/Cmd+0", false) {
+            self.canvas.fit();
+            ui.close();
+        }
+        if row(
+            ui,
+            Icon::Settings,
+            "Properties panel · Ctrl/Cmd+Shift+P",
+            !self.studio.prefs.sidebar_hidden,
+        ) {
+            self.studio.prefs.sidebar_hidden ^= true;
+            ui.close();
+        }
+        ui.separator();
         if button(
             ui,
             Icon::Tween,

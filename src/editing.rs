@@ -260,15 +260,47 @@ fn compatible_paint_style(
         return true;
     }
     let mut old = old.clone();
+    let mut new = new.clone();
+    for style in [&mut old, &mut new] {
+        style.primitive = false;
+        style.rounded_rectangle = None;
+        style.oval = None;
+        style.object_transform = None;
+        style.linked_outline_fill = false;
+    }
     old.palette_fill = old.palette_fill.or(new.palette_fill);
     old.palette_stroke = old.palette_stroke.or(new.palette_stroke);
-    new == &old
+    new == old
 }
 
+pub(crate) fn compose_drawing(
+    existing: &[Mark],
+    mut incoming: Vec<Mark>,
+    merge: bool,
+) -> Vec<Mark> {
+    if merge {
+        for new in &mut incoming {
+            if new.style.primitive
+                && new.fill.is_some()
+                && existing.iter().any(|old| {
+                    !old.style.object_drawing
+                        && old.fill.is_some()
+                        && vector::control_bounds(old).intersects(vector::control_bounds(new))
+                })
+            {
+                new.style.primitive = false;
+                new.style.rounded_rectangle = None;
+                new.style.oval = None;
+                new.style.linked_outline_fill = false;
+            }
+        }
+    }
+    compose(existing, incoming)
+}
 pub fn compose(existing: &[Mark], incoming: Vec<Mark>) -> Vec<Mark> {
     let mut result = existing.to_vec();
     for new in incoming {
-        if new.style.text.is_some() {
+        if new.style.object_drawing || new.style.text.is_some() {
             result.push(new);
             continue;
         }
@@ -282,7 +314,8 @@ pub fn compose(existing: &[Mark], incoming: Vec<Mark>) -> Vec<Mark> {
         let mut first_outline = None;
         let paint_bounds = vector::control_bounds(&new);
         for old in &result {
-            if old.style.instance.is_some() || old.style.text.is_some() {
+            if old.style.object_drawing || old.style.instance.is_some() || old.style.text.is_some()
+            {
                 next.push(old.clone());
                 continue;
             }
@@ -320,6 +353,13 @@ pub fn compose(existing: &[Mark], incoming: Vec<Mark>) -> Vec<Mark> {
                         .into_iter()
                         .map(|mut part| {
                             part.bucket = old.bucket;
+                            part.style.primitive = false;
+                            part.style.rounded_rectangle = None;
+                            part.style.oval = None;
+                            part.style.object_transform = None;
+                            part.style.fill_boundary = None;
+                            part.style.boundary_id = None;
+                            part.style.linked_outline_fill = false;
                             part
                         }),
                 );

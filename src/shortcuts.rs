@@ -35,6 +35,8 @@ pub enum Action {
     ExtendExposure,
     ShortenExposure,
     DeleteKey,
+    FitCanvas,
+    ToggleSidebar,
 }
 // Append new entries: preferences from older versions keep their action indices.
 pub const ACTIONS: &[Action] = &[
@@ -70,6 +72,8 @@ pub const ACTIONS: &[Action] = &[
     Action::ExtendExposure,
     Action::ShortenExposure,
     Action::DeleteKey,
+    Action::FitCanvas,
+    Action::ToggleSidebar,
 ];
 impl Action {
     pub fn name(self) -> &'static str {
@@ -106,6 +110,8 @@ impl Action {
             Self::ExtendExposure => "Ampliar duración de fotograma",
             Self::ShortenExposure => "Reducir duración de fotograma",
             Self::DeleteKey => "Eliminar fotograma clave",
+            Self::FitCanvas => "Fit canvas",
+            Self::ToggleSidebar => "Show / Hide Properties panel",
         }
     }
     pub fn icon(self) -> Icon {
@@ -142,6 +148,8 @@ impl Action {
             Self::ExtendExposure => Icon::FrameExtend,
             Self::ShortenExposure => Icon::FrameShorten,
             Self::DeleteKey => Icon::KeyRemove,
+            Self::FitCanvas => Icon::Fit,
+            Self::ToggleSidebar => Icon::Settings,
         }
     }
 }
@@ -163,6 +171,8 @@ pub fn defaults() -> Vec<Binding> {
     };
     for (index, action) in ACTIONS.iter().enumerate() {
         match action {
+            Action::FitCanvas => bindings[index] = command("0", false),
+            Action::ToggleSidebar => bindings[index] = command("P", true),
             Action::Front => bindings[index] = command("]", true),
             Action::Forward => bindings[index] = command("]", false),
             Action::Backward => bindings[index] = command("[", false),
@@ -180,15 +190,19 @@ fn canonical_key(key: egui::Key, shift: bool) -> egui::Key {
     }
 }
 pub(crate) fn migrate_defaults(prefs: &mut crate::studio::Preferences) {
-    if prefs.shortcut_defaults_version >= 1 {
+    if prefs.shortcut_defaults_version >= 2 {
         return;
     }
+    let previous_version = prefs.shortcut_defaults_version;
     let defaults = defaults();
     for (index, action) in ACTIONS.iter().enumerate() {
-        if !matches!(
-            action,
-            Action::Front | Action::Forward | Action::Backward | Action::Back
-        ) || prefs.actions.get(index).is_none_or(|b| !b.key.is_empty())
+        if !(matches!(action, Action::FitCanvas | Action::ToggleSidebar)
+            || previous_version == 0
+                && matches!(
+                    action,
+                    Action::Front | Action::Forward | Action::Backward | Action::Back
+                ))
+            || prefs.actions.get(index).is_none_or(|b| !b.key.is_empty())
         {
             continue;
         }
@@ -202,7 +216,21 @@ pub(crate) fn migrate_defaults(prefs: &mut crate::studio::Preferences) {
             prefs.actions[index] = candidate.clone();
         }
     }
-    prefs.shortcut_defaults_version = 1;
+    if let Some(index) = crate::studio::TOOLS
+        .iter()
+        .position(|t| *t == crate::canvas::Tool::Object)
+    {
+        let binding = Binding::new("G");
+        let taken = prefs
+            .bindings
+            .iter()
+            .chain(&prefs.actions)
+            .any(|b| b.same_chord(&binding));
+        if !taken && prefs.bindings[index].key.is_empty() {
+            prefs.bindings[index] = binding;
+        }
+    }
+    prefs.shortcut_defaults_version = 2;
 }
 impl Binding {
     pub(crate) fn same_chord(&self, other: &Self) -> bool {
@@ -447,10 +475,13 @@ impl Editor {
                     self.depth.hide_blur = !self.depth.hide_blur;
                 }
             }
+            Action::FitCanvas => self.canvas.fit(),
+            Action::ToggleSidebar => self.studio.prefs.sidebar_hidden ^= true,
             Action::Stage => self.studio.stage_only = !self.studio.stage_only,
             Action::Scenes => self.animation.scenes_open = !self.animation.scenes_open,
             Action::ImportMedia => self.import_media(ctx),
             Action::Properties | Action::Library => {
+                self.studio.prefs.sidebar_hidden = false;
                 self.feature.library = action == Action::Library;
                 self.clips.open = false;
                 self.studio.palette.open = false;
@@ -462,7 +493,10 @@ impl Editor {
                 self.clips.open = true;
                 self.studio.palette.open = false;
             }
-            Action::ColorPanel => self.studio.palette.open = true,
+            Action::ColorPanel => {
+                self.studio.prefs.sidebar_hidden = false;
+                self.studio.palette.open = true;
+            }
             Action::PostProcessing => self.post.hidden ^= true,
             Action::Lights => self.post.hide_lights ^= true,
             Action::Onion => self.onion ^= true,
@@ -837,6 +871,6 @@ mod tests {
         assert!(prefs.actions[ix(Action::Backward)].key.is_empty());
         let value = serde_json::to_value(&prefs).unwrap();
         let restored: Preferences = serde_json::from_value(value).unwrap();
-        assert_eq!(restored.shortcut_defaults_version, 1);
+        assert_eq!(restored.shortcut_defaults_version, 2);
     }
 }
