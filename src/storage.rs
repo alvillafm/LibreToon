@@ -33,6 +33,7 @@ fn counts(doc: &Document) -> BTreeMap<u64, usize> {
         .layers
         .iter()
         .chain(doc.extras.scenes.iter().flat_map(|s| s.layers.iter()))
+        .chain(doc.extras.storyboard.iter().flat_map(|b| b.layers.iter()))
         .chain(doc.extras.symbols.iter().flat_map(|s| s.layers.iter()))
         .flat_map(|l| l.frames.iter())
     {
@@ -49,6 +50,7 @@ fn counts(doc: &Document) -> BTreeMap<u64, usize> {
         .tracks
         .iter()
         .chain(doc.extras.scenes.iter().flat_map(|s| s.media_tracks.iter()))
+        .chain(doc.extras.storyboard.iter().flat_map(|b| b.audio.iter()))
         .flat_map(|track| track.asset_ids())
     {
         *result.entry(id).or_default() += 1;
@@ -154,6 +156,14 @@ fn clean(doc: &mut Document, unused: bool, duplicates: bool) -> usize {
         };
     if !remap.is_empty() {
         map_layers(&mut doc.layers, &mut replacements);
+        if let Some(board) = doc.extras.storyboard.as_mut() {
+            map_layers(&mut board.layers, &mut replacements);
+            for track in &mut board.audio {
+                for (old, new) in &remap {
+                    track.replace_asset_reference(*old, *new);
+                }
+            }
+        }
         for scene in &mut doc.extras.scenes {
             map_layers(&mut scene.layers, &mut replacements);
         }

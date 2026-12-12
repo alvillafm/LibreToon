@@ -9,6 +9,13 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Curve {
+    #[serde(skip_serializing_if = "SharedVec::is_empty")]
+    pub(crate) absolute: SharedVec<crate::property_channels::Channel>,
+    #[serde(
+        default = "absolute_span",
+        skip_serializing_if = "default_absolute_span"
+    )]
+    pub(crate) absolute_span: usize,
     pub pace: [f32; 2],
     pub ease: [[f32; 2]; 2],
     pub path: [[f32; 2]; 2],
@@ -34,6 +41,12 @@ impl std::ops::DerefMut for Channels {
                 .get_or_insert_with(|| std::sync::Arc::new(Default::default())),
         )
     }
+}
+fn default_absolute_span(value: &usize) -> bool {
+    *value == absolute_span()
+}
+fn absolute_span() -> usize {
+    1001
 }
 fn channels_empty(channels: &Channels) -> bool {
     channels.iter().all(Option::is_none)
@@ -75,6 +88,8 @@ impl ChannelCurve {
 impl Default for Curve {
     fn default() -> Self {
         Self {
+            absolute: Default::default(),
+            absolute_span: 1001,
             pace: [1. / 3., 1. / 3.],
             ease: [[1. / 3., 1. / 3.], [2. / 3., 2. / 3.]],
             path: [[0., 0.], [0., 0.]],
@@ -84,6 +99,15 @@ impl Default for Curve {
     }
 }
 impl Curve {
+    pub(crate) fn value(&self, property: usize, t: f32, fallback: f32) -> f32 {
+        self.absolute
+            .iter()
+            .find(|c| c.property == property)
+            .and_then(|c| {
+                c.sample((t.max(0.) * self.absolute_span.saturating_sub(1) as f32).round() as usize)
+            })
+            .unwrap_or(fallback)
+    }
     #[cfg(test)]
     pub fn channel_time(&self, channel: usize, t: f32) -> f32 {
         self.channels
@@ -101,13 +125,16 @@ impl Curve {
         self.channel_point_at(a, b, raw_t, self.time(raw_t))
     }
     pub fn channel_point_at(&self, a: Pos2, b: Pos2, raw_t: f32, shared: f32) -> Pos2 {
-        if self.channels[0].is_none() && self.channels[1].is_none() {
-            return self.point(a, b, shared);
-        }
-        let x = self.point(a, b, self.channel_time_or(0, raw_t, shared)).x;
-        let y = self.point(a, b, self.channel_time_or(1, raw_t, shared)).y;
-        Pos2::new(x, y)
+        let p = self.timed_point(a, b, raw_t, shared);
+        Pos2::new(self.value(0, raw_t, p.x), self.value(1, raw_t, p.y))
     }
+    fn timed_point(&self, a: Pos2, b: Pos2, raw_t: f32, shared: f32) -> Pos2 {
+        Pos2::new(
+            self.point(a, b, self.channel_time_or(0, raw_t, shared)).x,
+            self.point(a, b, self.channel_time_or(1, raw_t, shared)).y,
+        )
+    }
+
     pub fn time(&self, t: f32) -> f32 {
         if let Some(points) = &self.timing {
             return self.direct_time(t, points);
@@ -244,6 +271,13 @@ impl Curve {
             + (b - a) * (t * t * t)
     }
     pub fn valid(&self) -> bool {
+        if self.absolute_span < 2
+            || self.absolute_span > 10000
+            || self.absolute.len() > 512
+            || self.absolute.iter().any(|c| !c.valid())
+        {
+            return false;
+        }
         self.channels
             .iter()
             .flatten()
@@ -539,7 +573,7 @@ impl Editor {
         egui::Window::new(tr("Animation curves"))
             .id(egui::Id::unique("animation-graph"))
             .open(&mut open)
-            .default_width(390.)
+            .default_width(560.)
             .default_height(500.)
             .default_pos(canvas.left_top() + Vec2::splat(12.))
             .constrain_to(canvas)
@@ -590,8 +624,18 @@ impl Editor {
                         GraphTarget::Bone { bone, key } => Some(rig_clock.saturating_sub(self.doc.extras.rig.bones[bone].keys[key].frame) as f32 / frames.saturating_sub(1).max(1) as f32),
                         GraphTarget::Light { frame, .. } => Some(self.frame.saturating_sub(frame) as f32 / frames.saturating_sub(1).max(1) as f32),
                         GraphTarget::Pin { binding, pin, key } => Some(rig_clock.saturating_sub(self.doc.extras.rig.bindings[binding].pins[pin].keys[key].frame) as f32 / frames.saturating_sub(1).max(1) as f32),
-                        _ => None,
+                        GraphTarget::Effects {layer,band,key} => Some(crate::post::graph_phase(&self.doc.layers[layer],band,key,self.frame,frames)),
                     };
+                    let (names,first,last):(Vec<String>,Vec<f32>,Vec<f32>)=match target {
+                        GraphTarget::Bone{bone,key}=>{let keys=&self.doc.extras.rig.bones[bone].keys;let a=&keys[key];let b=keys.get(key+1).unwrap_or(a);let v=|k:&crate::rig::BoneKey|vec![k.translation[0],k.translation[1],k.angle.to_degrees(),k.scale,k.stretch];(["Position X","Position Y","Rotation °","Scale","Stretch"].map(str::to_owned).to_vec(),v(a),v(b))},
+                        GraphTarget::Pin{binding,pin,key}=>{let keys=&self.doc.extras.rig.bindings[binding].pins[pin].keys;let a=&keys[key];let b=keys.get(key+1).unwrap_or(a);(vec!["Position X".into(),"Position Y".into()],a.position.to_vec(),b.position.to_vec())},
+                        GraphTarget::Camera(i)=>{let c=&self.doc.extras.cameras[i];let a=CameraKey{optics:Some(c.optics.clone()),frame:0,center:c.center,zoom:c.zoom,angle:c.angle};let a=&a;let b=c.animation.keys.last().unwrap_or(a);let v=|k:&CameraKey|vec![k.center[0],k.center[1],k.angle.to_degrees(),k.zoom];(["Position X","Position Y","Rotation °","Zoom"].map(str::to_owned).to_vec(),v(a),v(b))},
+                        GraphTarget::Light{layer,frame}=>{let l=self.doc.layers[layer].options.light.as_ref().unwrap();let (_,end,_)=l.timing_segment(self.frame).unwrap_or((frame,frame+1,None));(["Position X","Position Y","Radius","Intensity","Angle °","Elevation °","Falloff","Relief","Shadow","Cone °","Softness"].map(str::to_owned).to_vec(),l.property_values(frame),l.property_values(end))},
+                        GraphTarget::Effects{layer,band,key}=>crate::post::graph_properties(&self.doc.layers[layer],band,key),
+                        _=>Default::default()
+                    };
+                    let value_phase=if let GraphTarget::Camera(i)=target {self.frame.saturating_sub(self.doc.extras.cameras[i].start) as f32/frames.saturating_sub(1).max(1) as f32}else{phase.unwrap_or(0.)};
+                    crate::property_channels::segment_editor(ui,&mut curve,&names,&first,&last,frames,value_phase);
                     let labels: &[&str] = match target {
                         GraphTarget::Drawing { layer, tween } if !self.doc.layers[layer].options.tweens[tween].shape => &["Position X", "Position Y", "Rotation", "Scale X", "Scale Y"],
                         GraphTarget::Camera(_) => &["Position X", "Position Y", "Rotation", "Zoom"],
@@ -638,7 +682,8 @@ impl Editor {
                         crate::visual_controls::timing_controls_at(ui, &mut curve, &mut self.animation.graph_handle, frames, phase);
                         curve.channels = channels;
                     }
-                    if curve != *old {
+
+                    if curve != *old && curve.valid() {
                         edit = Some((target, curve));
                     }
                 } else {
@@ -652,7 +697,8 @@ impl Editor {
                 self.checkpoint();
                 self.canvas.selected = selected;
             }
-            self.animation.graph_transaction = self.animation.graph_handle.is_some();
+            self.animation.graph_transaction =
+                ctx.input(|i| i.pointer.primary_down()) || ctx.egui_wants_keyboard_input();
             match target {
                 GraphTarget::Pin { binding, pin, key } => {
                     self.doc.extras.rig.bindings[binding].pins[pin].keys[key].curve = curve;
@@ -845,10 +891,24 @@ pub fn interpolate(a: &Mark, b: &Mark, t: f32, curve: &Curve) -> Mark {
     let m = delta(a, b);
     let sx = Vec2::new(m[0], m[1]).length().max(0.00001);
     let sy = (m[0] * m[3] - m[1] * m[2]) / sx;
-    let angle = shortest(m[1].atan2(m[0])) * curve.channel_time_or(2, raw_t, t);
+    let angle = curve
+        .value(
+            2,
+            raw_t,
+            (shortest(m[1].atan2(m[0])) * curve.channel_time_or(2, raw_t, t)).to_degrees(),
+        )
+        .to_radians();
     let scale = Vec2::new(
-        1. + (sx - 1.) * curve.channel_time_or(3, raw_t, t),
-        1. + (sy - 1.) * curve.channel_time_or(4, raw_t, t),
+        curve.value(
+            3,
+            raw_t,
+            (1. + (sx - 1.) * curve.channel_time_or(3, raw_t, t)) * 100.,
+        ) / 100.,
+        curve.value(
+            4,
+            raw_t,
+            (1. + (sy - 1.) * curve.channel_time_or(4, raw_t, t)) * 100.,
+        ) / 100.,
     );
     let mut out = crate::vector::transform(a, |p| {
         position + crate::canvas::rotate((p - center) * scale, angle)
@@ -1220,6 +1280,7 @@ impl Editor {
 }
 pub fn camera_at(camera: &Camera, frame: usize) -> CameraKey {
     let local = frame.saturating_sub(camera.start).min(camera.duration - 1);
+    let absolute_phase = local as f32 / camera.duration.saturating_sub(1).max(1) as f32;
     let base = CameraKey {
         optics: Some(camera.optics.clone()),
         frame: 0,
@@ -1237,6 +1298,12 @@ pub fn camera_at(camera: &Camera, frame: usize) -> CameraKey {
     let Some(b) = camera.animation.keys.iter().find(|k| k.frame > local) else {
         let mut key = a.clone();
         key.optics = Some(a.optics(camera));
+        let curve = &camera.animation.curve;
+        key.center = std::array::from_fn(|i| curve.value(i, absolute_phase, key.center[i]));
+        key.angle = curve
+            .value(2, absolute_phase, key.angle.to_degrees())
+            .to_radians();
+        key.zoom = curve.value(3, absolute_phase, key.zoom).clamp(0.01, 100.);
         return key;
     };
     let raw_t = (local - a.frame) as f32 / (b.frame - a.frame) as f32;
@@ -1246,14 +1313,29 @@ pub fn camera_at(camera: &Camera, frame: usize) -> CameraKey {
     CameraKey {
         optics: Some(a.optics(camera).interpolate(&b.optics(camera), t)),
         frame: local,
-        center: crate::vector::xy(curve.channel_point_at(
-            crate::vector::pos(a.center),
-            crate::vector::pos(b.center),
-            raw_t,
-            t,
-        )),
-        zoom: a.zoom * (1. - zoom_t) + b.zoom * zoom_t,
-        angle: a.angle + shortest(b.angle - a.angle) * curve.channel_time_or(2, raw_t, t),
+        center: {
+            let p = curve.timed_point(
+                crate::vector::pos(a.center),
+                crate::vector::pos(b.center),
+                raw_t,
+                t,
+            );
+            [
+                curve.value(0, absolute_phase, p.x),
+                curve.value(1, absolute_phase, p.y),
+            ]
+        },
+        zoom: curve
+            .value(3, absolute_phase, a.zoom * (1. - zoom_t) + b.zoom * zoom_t)
+            .clamp(0.01, 100.),
+        angle: curve
+            .value(
+                2,
+                absolute_phase,
+                (a.angle + shortest(b.angle - a.angle) * curve.channel_time_or(2, raw_t, t))
+                    .to_degrees(),
+            )
+            .to_radians(),
     }
 }
 pub fn camera_record(camera: &mut Camera, key: CameraKey) {
@@ -1438,6 +1520,14 @@ impl Editor {
     }
 }
 
+impl State {
+    pub(crate) fn select_property_target(&mut self, target: usize) {
+        self.graph_selected = target;
+        self.graph_channel = None;
+        self.graph_handle = None;
+    }
+}
+
 #[cfg(test)]
 mod independent_channel_tests {
     use super::*;
@@ -1594,5 +1684,60 @@ mod independent_channel_tests {
         assert_eq!(result.center[1], baseline.center[1]);
         assert_eq!(result.angle, baseline.angle);
         assert_eq!(result.zoom, baseline.zoom);
+    }
+}
+
+#[cfg(test)]
+mod camera_value_regressions {
+    use super::*;
+    #[test]
+    fn camera_values_use_one_clock_across_multiple_pose_segments() {
+        let mut camera:Camera=serde_json::from_value(serde_json::json!({"id":1,"name":"Camera","start":0,"duration":21,"center":[0,0],"zoom":1,"angle":0})).unwrap();
+        camera.animation.keys = vec![
+            CameraKey {
+                optics: None,
+                frame: 10,
+                center: [100., 100.],
+                zoom: 2.,
+                angle: 0.,
+            },
+            CameraKey {
+                optics: None,
+                frame: 20,
+                center: [200., 200.],
+                zoom: 3.,
+                angle: 0.,
+            },
+        ]
+        .into();
+        camera.animation.curve.absolute_span = 21;
+        camera.animation.curve.absolute = vec![crate::property_channels::Channel {
+            property: 0,
+            interpolation: crate::property_channels::Interpolation::Linear,
+            keys: vec![
+                crate::property_channels::Key {
+                    frame: 0,
+                    value: 50.,
+                    incoming: 0.,
+                    outgoing: 0.,
+                    linked: true,
+                },
+                crate::property_channels::Key {
+                    frame: 20,
+                    value: 250.,
+                    incoming: 0.,
+                    outgoing: 0.,
+                    linked: true,
+                },
+            ]
+            .into(),
+            ..Default::default()
+        }]
+        .into();
+        assert_eq!(camera_at(&camera, 0).center[0], 50.);
+        assert_eq!(camera_at(&camera, 10).center[0], 150.);
+        assert_eq!(camera_at(&camera, 15).center[0], 200.);
+        assert_eq!(camera_at(&camera, 20).center[0], 250.);
+        assert_eq!(camera_at(&camera, 10).center[1], 100.);
     }
 }

@@ -326,7 +326,12 @@ impl Editor {
             });
         self.studio.export_batch = ExportBatch::Range;
         self.studio.export = Some(ExportSettings {
-            name: "animation".into(),
+            name: if self.storyboard_active() {
+                "animatic"
+            } else {
+                "animation"
+            }
+            .into(),
             folder,
             format: if gif { 5 } else { 0 },
             first: 1,
@@ -516,11 +521,11 @@ impl Editor {
         };
         let mut open = true;
         let mut start = false;
-        egui::Window::new(tr(match s.format {
+        egui::Window::new(tr(if self.storyboard_active() {"Export Animatic"}else{match s.format {
             SPRITE_SHEET => "Export to Sprite Sheet…",
             5 => "Exportar GIF…",
             _ => "Exportar vídeo…",
-        }))
+        }}))
         .id(egui::Id::unique("export-dialog"))
         .open(&mut open)
         .collapsible(false)
@@ -779,6 +784,7 @@ impl Editor {
             ui.separator();
             egui::ComboBox::from_id_salt("export-batch").selected_text(tr(self.studio.export_batch.label())).show_ui(ui, |ui| {
                 for mode in [ExportBatch::Range, ExportBatch::Scenes, ExportBatch::Tags] {
+                    if self.storyboard_active() && mode != ExportBatch::Range {continue;}
                     ui.selectable_value(&mut self.studio.export_batch, mode, tr(mode.label()));
                 }
             });
@@ -803,7 +809,11 @@ impl Editor {
             if let Err(e) = self.studio.save() {
                 self.status = e;
             }
-            let doc = self.project_document();
+            let doc = if self.storyboard_active() {
+                self.animatic_document()
+            } else {
+                self.project_document()
+            };
             match self.studio.export_batch.entries(&doc, &s) {
                 Ok(jobs) => {
                     let overwrite = jobs.iter().any(|(job, path)| {

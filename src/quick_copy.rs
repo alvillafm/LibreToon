@@ -65,6 +65,16 @@ impl Editor {
                     }
                 }
             }
+            if let Some(mut channels) = self.doc.layers[l]
+                .options
+                .property_channels
+                .iter()
+                .find(|o| o.track == old && old != 0)
+                .cloned()
+            {
+                channels.track = track;
+                self.doc.layers[l].options.property_channels.push(channels);
+            }
             mark.style.track = track;
             crate::linked_fill::remap_ids(&mut mark, &mut |id| {
                 *boundaries.entry(id).or_insert_with(crate::features::id)

@@ -106,7 +106,7 @@ impl Editor {
             .collect();
     }
     pub fn project_document(&self) -> Document {
-        crate::advanced::assemble_project(&self.doc, &self.feature)
+        self.storyboard_project(crate::advanced::assemble_project(&self.doc, &self.feature))
     }
     #[cfg(test)]
     pub fn convert_symbol(&mut self) {

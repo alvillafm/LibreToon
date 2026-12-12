@@ -407,6 +407,18 @@ impl Editor {
             });
         if edited.iter().any(|&changed| changed) {
             self.begin_property_edit(("object-transform", self.frame, &ids));
+            if ids.len() == 1
+                && self.canvas.partial.is_empty()
+                && self.object_has_value_channels(l, m)
+            {
+                let edits: Vec<_> = (0..5)
+                    .filter(|i| edited[*i])
+                    .map(|i| (i, values[i]))
+                    .collect();
+                self.key_object_values(l, m, &edits);
+                self.recover();
+                return;
+            }
             let mut state = std::mem::take(&mut self.canvas);
             if state.partial.is_empty() {
                 self.materialize_motion(&ids);

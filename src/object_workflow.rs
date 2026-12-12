@@ -301,6 +301,26 @@ impl Editor {
         }
         if reset || value != original {
             self.begin_property_edit(("object-appearance", self.frame, &ids));
+            if ids.len() == 1 && self.object_has_value_channels(l, m) {
+                let fields = [
+                    value.opacity * 100.,
+                    value.brightness * 100.,
+                    value.amount * 100.,
+                ];
+                let edits: Vec<_> = (0..3)
+                    .filter(|i| changed[*i])
+                    .map(|i| (i + 5, fields[i]))
+                    .collect();
+                self.key_object_values(l, m, &edits);
+                if changed[3] {
+                    self.doc.layers[l].frames[self.frame][m]
+                        .style
+                        .appearance
+                        .tint = value.tint;
+                }
+                self.recover();
+                return;
+            }
             self.materialize_motion(&ids);
             self.autokey_motion(&ids);
             for (l, m) in ids {

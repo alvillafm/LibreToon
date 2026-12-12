@@ -27,7 +27,11 @@
 
 > LibreToon is our independent reimagining of what an “Animate 2” could have been: a drawing-first animation workflow with its own Rust implementation. Projects use the native `.ltoon` format. FLA import and export exchange supported artwork and animation; compatibility reports identify omissions and approximations. ActionScript is not supported.
 
-[Download LibreToon](https://github.com/alvillafm/LibreToon/releases) · [Read the Wiki](https://alvillafm.github.io/LibreToon/) · [Start the tutorials](manual/learn/index.md) · [1.0.2 release notes](docs/RELEASE_NOTES_1.0.2.md)
+[Download LibreToon](https://github.com/alvillafm/LibreToon/releases) · [Read the Wiki](https://alvillafm.github.io/LibreToon/) · [Start the tutorials](manual/learn/index.md) · [1.1.0 Storyboard Edition release notes](docs/RELEASE_NOTES_1.1.0.md)
+
+## 1.1.0 · Storyboard Edition
+
+Plan shots, draw an animatic and animate from your sketches in the same project. **Tools → Storyboard** opens an independent sketch workspace; **Return to animation** restores the animation. Storyboard drawings and sound are stored in the native project, separately from the finished animation.
 
 ## Features
 
@@ -78,6 +82,24 @@
 - **Graphic symbols** with loop, play-once or single-frame playback, editable instance pivots, and cross-project copying of frames and their resources.
 - **Animation Manager** for reusable clips, folders, trimming, speed changes, reverse, looping and ping-pong playback.
 - Animation tags/ranges, dedicated rig-controller tracks, and grouped undo for continuous property edits.
+
+### Storyboard and animatic
+
+- **Independent sketch panels inside each scene**, with names, editable frame durations, blank-panel creation and cloning. Draw with the regular vector and raster tools.
+- **Scene headings and panel cards**, previews, selection, and drag reordering of scenes and panels within a scene. Scene names and order stay linked to **Manage Scenes**.
+- **Global animatic soundtrack** with audio import, waveform clips, positioning, trimming and track controls. Sound stays at its global animatic time when panels move.
+- **Play Animatic** previews the timed panels with sound; **Export Animatic** uses the existing video export settings and FFmpeg encoding.
+- **Show storyboard draft** beside Onion Skin displays a translucent reference for the current animation scene and frame. Panel durations never extend the animation scene; panels outside its current duration simply remain beyond the playhead.
+- Normal animation rendering and export exclude storyboard artwork and its soundtrack. Save, recovery and native `.ltoon` files retain both workspaces.
+
+### Property Curves
+
+- **Absolute value channels** for selected artwork: X/Y position, rotation, scale, opacity, brightness and tint amount. Open from Properties or **Tools → Property Curves**.
+- **Bone, Puppet pin, camera, light and FX channels** in the animation graph, alongside existing shared and independent timing curves. Enable an absolute override only for properties you want to edit numerically.
+- **Visual Bézier tangent handles**, linked tangents or Alt-drag to break them, plus Hold, Linear and Smooth interpolation.
+- **Shift-select and drag multiple keys**, copy keys, paste at the playhead, scale selected key timing and cycle a channel. Invalid key collisions are rejected.
+- Object property fields update the active value channel when editing an object driven by Property Curves.
+- Storyboard, draft overlay, Property Curves, animatic playback/export and panel creation/duplication are searchable actions with configurable bindings in **Preferences → Shortcuts**. Existing custom bindings are preserved.
 
 ### Character rigging
 

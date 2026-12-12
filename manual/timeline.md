@@ -29,3 +29,7 @@ Open the animation curves window and choose Drawing, Camera, Bone or Pin. Select
 ## Layer Objects selection
 
 In **Layer Objects**, Shift-click to select a displayed range, including folder children. Ctrl/Cmd-click toggles individual objects. Right-click a row for Copy, Cut, Paste and drawing-order actions. Right-clicking an already selected object preserves the multiple selection. Reordering artwork inside a tween preserves its evaluated geometry and can be undone once.
+
+## Storyboard and value animation
+
+See [Storyboard and Animatic](storyboard.md) for independent sketch panels, global audio and draft overlays, and [Property Curves](property-curves.md) for absolute values, Bézier handles and retiming.

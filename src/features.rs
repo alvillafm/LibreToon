@@ -343,7 +343,9 @@ pub fn default_layer_options(options: &LayerOptions) -> bool {
     *options == LayerOptions::default()
 }
 pub fn default_extras(extras: &ProjectExtras) -> bool {
-    extras.palette.is_empty()
+    extras.storyboard.is_none()
+        && extras.storyboard_notes.is_empty()
+        && extras.palette.is_empty()
         && extras.main_palettes.is_empty()
         && extras.rig_poses.is_empty()
         && extras.markers.is_empty()
@@ -429,6 +431,8 @@ impl Default for Perspective {
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ProjectExtras {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) storyboard: Option<Box<crate::storyboard::Data>>,
     #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub(crate) storyboard_notes: std::collections::BTreeMap<u64, String>,
     #[serde(skip_serializing_if = "SharedVec::is_empty")]
@@ -1135,6 +1139,21 @@ pub(crate) fn baked_mode(doc: &Document, preserve_gradients: bool) -> Document {
 pub fn validate(doc: &Document) -> Result<(), String> {
     crate::reftool::validate(&doc.extras.references)?;
     crate::dialogue::validate(doc)?;
+    if let Some(board) = &doc.extras.storyboard {
+        if !board.valid() {
+            return Err("Invalid storyboard panels".into());
+        }
+        let mut sketch = doc.clone();
+        sketch.extras.storyboard = None;
+        sketch.extras.scenes = Default::default();
+        sketch.extras.rig = Default::default();
+        sketch.extras.cameras = Default::default();
+        sketch.extras.folders = board.folders.clone();
+        sketch.layers = board.layers.clone();
+        sketch.extras.media.tracks = board.audio.clone();
+        sketch.validate()?;
+    }
+
     for layer in doc
         .layers
         .iter()

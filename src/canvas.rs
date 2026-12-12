@@ -2466,6 +2466,7 @@ impl Editor {
             self.frame,
             self.doc.layers.len(),
         );
+        self.paint_storyboard_overlay(&painter, self.camera_view(stage_view));
         self.paint_video_selection(&painter, self.camera_view(stage_view));
         self.paint_mannequin_gizmo(&painter, view);
         self.text_canvas_ui(ui, &painter, view);

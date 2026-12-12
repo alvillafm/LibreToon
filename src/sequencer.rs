@@ -426,6 +426,9 @@ impl Editor {
     }
 
     pub fn timeline_edit(&mut self, action: usize) {
+        if self.storyboard_active() {
+            return;
+        }
         if matches!(
             self.tool,
             crate::canvas::Tool::Bones | crate::canvas::Tool::Puppet
@@ -1081,7 +1084,6 @@ impl Editor {
                 let available_width = ui.available_width();
                 let mut fit = false;
                 ui.horizontal(|ui| {
-                    if button(ui,Icon::Film,"Storyboard","Overview of scenes and movie timing",false,true).clicked(){self.animation.storyboard_open=true;}
                     ui.label(egui::RichText::new(tr("TIMELINE")).size(10.).color(crate::themes::muted()));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if button(ui, Icon::CommandHelper, "COMMAND HELPER", "Show tool shortcuts", self.studio.command_helper, true).clicked() {
@@ -1237,6 +1239,7 @@ impl Editor {
                     if button(ui, Icon::Reference, "", "Shift & Trace", self.animation.frame_workflow.tracing(), true).clicked() {
                         self.toggle_shift_trace();
                     }
+                    if button(ui,Icon::Reference,"","Show storyboard draft",self.storyboard.overlay,!self.storyboard_active()).clicked(){self.toggle_storyboard_overlay();}
                     if button(ui, Icon::Onion, "", "Papel cebolla", self.onion, true).clicked() {
                         self.onion = !self.onion;
                     }

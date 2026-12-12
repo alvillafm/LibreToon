@@ -667,7 +667,10 @@ impl Editor {
         Some((parts, vec![selected]))
     }
     pub(crate) fn prepare_paint_key(&mut self, layer: usize, frame: usize) {
-        if self.studio.prefs.auto_key_paint && !self.doc.layers[layer].key(frame) {
+        if !self.storyboard_active()
+            && self.studio.prefs.auto_key_paint
+            && !self.doc.layers[layer].key(frame)
+        {
             let pose = crate::animation::marks(&self.doc.layers[layer], frame);
             let data = &mut self.doc.layers[layer];
             data.init_keys();

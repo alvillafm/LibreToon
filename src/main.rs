@@ -11,6 +11,7 @@ mod audit_regressions;
 mod brush;
 mod bucket;
 mod canvas;
+mod channel_editor;
 mod character;
 mod command_helper;
 #[cfg(test)]
@@ -144,6 +145,7 @@ struct Editor {
     folder_groups: folder_groups::State,
     hub: documents::Hub,
     drawing: drawing::Drawing,
+    storyboard: storyboard::State,
     feature: features::FeatureState,
     depth: depth::DepthEditor,
     animation: animation::State,
@@ -195,6 +197,7 @@ struct Editor {
     memory: memory::State,
     geometry_ops: geometry_ops::State,
     property_edit: Option<property_edit::Edit>,
+    property_curves_requested: bool,
     vector_import: Option<svg_import::Dialog>,
     image_sequence: Option<image_sequence::Dialog>,
     nodes: node_edit::State,
@@ -248,6 +251,7 @@ impl Editor {
             folder_groups: Default::default(),
             hub,
             drawing: Default::default(),
+            storyboard: Default::default(),
             feature: Default::default(),
             depth: depth::DepthEditor::new(cc),
             animation: Default::default(),
@@ -299,6 +303,7 @@ impl Editor {
             memory: Default::default(),
             geometry_ops: Default::default(),
             property_edit: None,
+            property_curves_requested: false,
             vector_import: None,
             image_sequence: None,
             nodes: Default::default(),
@@ -559,7 +564,10 @@ impl eframe::App for Editor {
                             false,
                             false,
                         );
-                        ui.heading(format!("LibreToon {}", env!("CARGO_PKG_VERSION")));
+                        ui.heading(format!(
+                            "LibreToon {} · Storyboard Edition",
+                            env!("CARGO_PKG_VERSION")
+                        ));
                     });
                     ui.separator();
                     crate::design::category(ui, "Testers:");
@@ -587,7 +595,7 @@ fn main() -> eframe::Result {
         return result;
     }
     let result = eframe::run_native(
-        "LibreToon",
+        "LibreToon 1.1.0 · Storyboard Edition",
         eframe::NativeOptions {
             renderer: eframe::Renderer::Wgpu,
             wgpu_options: startup::gpu_configuration(),

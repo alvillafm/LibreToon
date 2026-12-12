@@ -241,6 +241,9 @@ impl Remap {
             }
             layer.options.folder = layer.options.folder.map(|f| mapped(&mut self.folders, f));
             layer.frames = layer.frames.iter().map(|frame| self.frame(frame)).collect();
+            for object in &mut layer.options.property_channels {
+                object.track = mapped(&mut self.tracks, object.track);
+            }
         }
         out.rig = self.rig(&symbol.rig);
         out
@@ -697,6 +700,9 @@ impl Editor {
     }
 
     pub(crate) fn paste_timeline_frames(&mut self) -> bool {
+        if self.storyboard_active() {
+            return false;
+        }
         match self.paste_frame_package() {
             Ok(()) => true,
             Err(error) => {
@@ -780,6 +786,26 @@ impl Editor {
             combined.extend(pasted.iter().cloned());
             target.frames[at] = combined.into();
             target.options.keys[at] |= package.keys[offset];
+        }
+        for layer in &package.source.layers {
+            for object in &layer.options.property_channels {
+                if let Some(&id) = remap.tracks.get(&object.track) {
+                    let mut copy = object.clone();
+                    copy.track = id;
+                    for channel in &mut copy.channels {
+                        for key in &mut channel.keys {
+                            key.frame = key
+                                .frame
+                                .saturating_add(start)
+                                .saturating_sub(package.first)
+                                .min(9999);
+                        }
+                        channel.keys.sort_by_key(|k| k.frame);
+                        channel.keys.dedup_by_key(|k| k.frame);
+                    }
+                    target.options.property_channels.push(copy);
+                }
+            }
         }
         target.options.keys[start] = true;
         if end < count {

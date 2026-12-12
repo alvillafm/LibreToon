@@ -547,7 +547,26 @@ pub fn bone_value(bone: &Bone, frame: usize) -> BoneKey {
     }
     let a = &bone.keys[index - 1];
     let Some(b) = bone.keys.get(index) else {
-        return a.clone();
+        let (curve, phase) = if !a.curve.absolute.is_empty() {
+            (
+                &a.curve,
+                (frame - a.frame) as f32 / a.curve.absolute_span.saturating_sub(1).max(1) as f32,
+            )
+        } else if index > 1 {
+            let previous = &bone.keys[index - 2];
+            (
+                &previous.curve,
+                (frame - previous.frame) as f32 / (a.frame - previous.frame).max(1) as f32,
+            )
+        } else {
+            (&a.curve, 0.)
+        };
+        let mut key = a.clone();
+        key.translation = std::array::from_fn(|i| curve.value(i, phase, key.translation[i]));
+        key.angle = curve.value(2, phase, key.angle.to_degrees()).to_radians();
+        key.scale = curve.value(3, phase, key.scale).max(0.001);
+        key.stretch = curve.value(4, phase, key.stretch).max(0.001);
+        return key;
     };
     let raw_t = (frame - a.frame) as f32 / (b.frame - a.frame) as f32;
     let t = a.curve.time(raw_t);
@@ -556,15 +575,32 @@ pub fn bone_value(bone: &Bone, frame: usize) -> BoneKey {
     let stretch_t = a.curve.channel_time_or(4, raw_t, t);
     BoneKey {
         frame,
-        angle: a.angle * (1. - angle_t) + b.angle * angle_t,
+        angle: a
+            .curve
+            .value(
+                2,
+                raw_t,
+                (a.angle * (1. - angle_t) + b.angle * angle_t).to_degrees(),
+            )
+            .to_radians(),
         translation: vector::xy(a.curve.channel_point_at(
             vector::pos(a.translation),
             vector::pos(b.translation),
             raw_t,
             t,
         )),
-        scale: a.scale * (1. - scale_t) + b.scale * scale_t,
-        stretch: a.stretch * (1. - stretch_t) + b.stretch * stretch_t,
+        scale: a
+            .curve
+            .value(3, raw_t, a.scale * (1. - scale_t) + b.scale * scale_t)
+            .max(0.001),
+        stretch: a
+            .curve
+            .value(
+                4,
+                raw_t,
+                a.stretch * (1. - stretch_t) + b.stretch * stretch_t,
+            )
+            .max(0.001),
         curve: a.curve.clone(),
     }
 }
@@ -578,7 +614,24 @@ pub fn pin_value(pin: &Pin, frame: usize) -> Pos2 {
     }
     let a = &pin.keys[index - 1];
     let Some(b) = pin.keys.get(index) else {
-        return vector::pos(a.position);
+        let (curve, phase) = if !a.curve.absolute.is_empty() {
+            (
+                &a.curve,
+                (frame - a.frame) as f32 / a.curve.absolute_span.saturating_sub(1).max(1) as f32,
+            )
+        } else if index > 1 {
+            let previous = &pin.keys[index - 2];
+            (
+                &previous.curve,
+                (frame - previous.frame) as f32 / (a.frame - previous.frame).max(1) as f32,
+            )
+        } else {
+            (&a.curve, 0.)
+        };
+        return Pos2::new(
+            curve.value(0, phase, a.position[0]),
+            curve.value(1, phase, a.position[1]),
+        );
     };
     let t = (frame - a.frame) as f32 / (b.frame - a.frame) as f32;
     a.curve

@@ -542,15 +542,21 @@ impl Editor {
         if self.media.importing.is_some() {
             return;
         }
-        let files = rfd::FileDialog::new()
-            .add_filter(
-                tr("Medios"),
-                &[
-                    "png", "jpg", "jpeg", "bmp", "tif", "tiff", "webp", "mp4", "avi", "mov", "mkv",
-                    "webm", "wav", "ogg", "mp3", "flac", "m4a", "aac",
-                ],
-            )
-            .pick_files();
+        let files = if self.storyboard_active() {
+            rfd::FileDialog::new()
+                .add_filter("Audio", &["wav", "ogg", "mp3", "flac", "m4a", "aac"])
+                .pick_files()
+        } else {
+            rfd::FileDialog::new()
+                .add_filter(
+                    tr("Medios"),
+                    &[
+                        "png", "jpg", "jpeg", "bmp", "tif", "tiff", "webp", "mp4", "avi", "mov",
+                        "mkv", "webm", "wav", "ogg", "mp3", "flac", "m4a", "aac",
+                    ],
+                )
+                .pick_files()
+        };
         if let Some(files) = files {
             let ffmpeg = crate::exporter::ffmpeg_path(&self.studio.prefs.ffmpeg);
             let ctx = ctx.clone();
@@ -690,6 +696,11 @@ impl Editor {
                     .any(|track| track.clips.iter().any(|clip| clip.asset == id))
             };
             layers(&doc.layers)
+                || doc
+                    .extras
+                    .storyboard
+                    .as_ref()
+                    .is_some_and(|b| layers(&b.layers) || tracks(&b.audio))
                 || tracks(&doc.extras.media.tracks)
                 || doc.extras.scenes.iter().enumerate().any(|(index, scene)| {
                     index != doc.extras.active_scene
@@ -711,7 +722,7 @@ impl Editor {
         {
             return;
         }
-        if references(&self.doc, id)
+        if references(&self.project_document(), id)
             || self
                 .feature
                 .symbol_stack
@@ -1464,6 +1475,9 @@ impl Editor {
     }
 
     pub(crate) fn extend_media_timeline(&mut self, end: usize) {
+        if self.storyboard_active() {
+            return;
+        }
         if end <= self.doc.layers[0].frames.len() {
             return;
         }
@@ -2930,9 +2944,11 @@ impl Editor {
                         return Err("Audio preview exceeds the supported decoded size".into());
                     }
                     let samples: Vec<f32> = bytes
-                        .chunks_exact(4)
+                        .as_chunks::<4>()
+                        .0
+                        .iter()
                         .map(|sample| {
-                            let value = f32::from_le_bytes(sample.try_into().unwrap());
+                            let value = f32::from_le_bytes(*sample);
                             if value.is_finite() {
                                 value.clamp(-1., 1.)
                             } else {
@@ -3077,7 +3093,7 @@ fn native_wav_mix(doc: &crate::Document, last: usize) -> Option<Vec<f32>> {
         let frames_per_sample = doc.fps as f32 / AUDIO_RATE as f32;
         let a = audio_sample_offset(start, doc.fps);
         let b = audio_sample_offset(end, doc.fps);
-        for (i, dst) in mix[a..b].chunks_exact_mut(2).enumerate() {
+        for (i, dst) in mix[a..b].as_chunks_mut::<2>().0.iter_mut().enumerate() {
             let source = source_start + i as f64 * ratio;
             let sample = source as usize;
             let fraction = source.fract() as f32;
@@ -3174,6 +3190,40 @@ pub(crate) fn test_wav() -> Vec<u8> {
 mod tests {
     use super::*;
 
+    #[test]
+    fn storyboard_audio_stays_global_and_does_not_extend_panels() {
+        let mut e = crate::Editor::new(&eframe::CreationContext::_new_kittest(
+            egui::Context::default(),
+        ));
+        e.doc = crate::fresh_document();
+        e.studio.prefs.saving.enabled = false;
+        e.enter_storyboard();
+        let mut wav = test_wav();
+        for bytes in wav[44..].as_chunks_mut::<2>().0 {
+            bytes.copy_from_slice(&12000_i16.to_le_bytes());
+        }
+        let asset = imported_audio(wav, "Dialogue.wav".into()).unwrap();
+        let track =
+            imported_sound_track("Dialogue".into(), vec![(&asset, 12, 0, 24)], e.doc.fps).unwrap();
+        e.doc.extras.media.assets.push(asset);
+        e.doc.extras.media.tracks.push(track);
+        e.extend_media_timeline(36);
+        assert_eq!(e.doc.layers[0].frames.len(), 24);
+        let mix = native_wav_mix(&e.animatic_document(), 24).unwrap();
+        assert!(mix.iter().any(|v| v.abs() > 0.1));
+        let project = e.project_document();
+        assert!(project.extras.media.tracks.is_empty());
+        let saved = crate::native_project::decode_if_native(
+            &crate::native_project::encode(&project).unwrap(),
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(saved.extras.storyboard.as_ref().unwrap().audio.len(), 1);
+        e.exit_storyboard();
+        assert!(e.doc.extras.media.tracks.is_empty());
+        e.enter_storyboard();
+        assert_eq!(e.doc.extras.media.tracks[0].clips[0].start, 12);
+    }
     #[test]
     fn native_wav_preview_uses_clip_offset_and_scene_position() {
         let mut wav = test_wav();
@@ -3552,8 +3602,10 @@ mod tests {
         assert!(std::fs::metadata(&mix.0).unwrap().len() > 1024);
         let peak = |bytes: &[u8]| {
             bytes
-                .chunks_exact(4)
-                .map(|sample| f32::from_le_bytes(sample.try_into().unwrap()).abs())
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .map(|sample| f32::from_le_bytes(*sample).abs())
                 .fold(0.0_f32, f32::max)
         };
         let original = std::fs::read(&mix.0).unwrap();
@@ -3583,7 +3635,9 @@ fn waveform(samples: &[u8]) -> SharedVec<u8> {
         .chunks(320)
         .map(|block| {
             block
-                .chunks_exact(2)
+                .as_chunks::<2>()
+                .0
+                .iter()
                 .map(|sample| i16::from_le_bytes([sample[0], sample[1]]).unsigned_abs())
                 .max()
                 .unwrap_or(0)

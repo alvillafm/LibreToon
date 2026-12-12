@@ -1487,7 +1487,8 @@ pub(crate) fn prune(doc: &mut crate::Document) -> HashSet<u64> {
                 .symbols
                 .iter()
                 .flat_map(|symbol| symbol.layers.iter()),
-        );
+        )
+        .chain(doc.extras.storyboard.iter().flat_map(|b| b.layers.iter()));
     for layer in layers {
         for frame in &layer.frames {
             if visited.insert(frame.identity()) {

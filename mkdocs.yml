@@ -52,6 +52,8 @@ nav:
   - User Manual:
       - Drawing and Color: drawing.md
       - Timeline and Exposure Sheet: timeline.md
+      - Storyboard and Animatic: storyboard.md
+      - Property Curves: property-curves.md
       - Symbols, Clips and Rigging: rigging.md
       - Cameras, Lights and FX: compositing.md
       - Saving and Recovery: saving.md

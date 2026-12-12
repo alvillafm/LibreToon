@@ -775,12 +775,19 @@ impl Light {
             .checked_sub(1)
             .map_or((0, self.base), |i| self.keys[i]);
         let Some(&(b, end)) = self.keys.get(after) else {
-            return start;
+            let mut result = start;
+            if let Some((&from, curve)) = self.key_easing.range(..=a).next_back() {
+                let phase = (frame - from) as f32
+                    / (a - from).max(curve.absolute_span.saturating_sub(1)).max(1) as f32;
+                result.apply_absolute(curve, phase);
+            }
+            return result;
         };
+        let raw_t = (frame - a) as f32 / b.saturating_sub(a).max(1) as f32;
         let t = (frame - a) as f32 / b.saturating_sub(a).max(1) as f32;
         let t = self.key_easing.get(&a).map_or(t, |curve| curve.time(t));
         let lerp = |a: f32, b: f32| a + (b - a) * t;
-        Settings {
+        let mut result = Settings {
             position: std::array::from_fn(|i| lerp(start.position[i], end.position[i])),
             radius: lerp(start.radius, end.radius),
             intensity: lerp(start.intensity, end.intensity),
@@ -805,7 +812,11 @@ impl Light {
             color: std::array::from_fn(|i| {
                 lerp(start.color[i].into(), end.color[i].into()).round() as u8
             }),
+        };
+        if let Some(curve) = self.key_easing.get(&a) {
+            result.apply_absolute(curve, raw_t);
         }
+        result
     }
 
     pub(crate) fn uses_mask(&self) -> bool {
@@ -3659,5 +3670,51 @@ mod tests {
         assert!(rgb[(24 * 64 + 16) * 3] > 64);
         assert_eq!(rgb[(24 * 64 + 48) * 3], 64);
         assert_eq!(rgb[0], 255);
+    }
+}
+
+impl Light {
+    pub(crate) fn property_values(&self, frame: usize) -> Vec<f32> {
+        let s = self.at(frame);
+        vec![
+            s.position[0],
+            s.position[1],
+            s.radius,
+            s.intensity,
+            s.angle,
+            s.elevation,
+            s.falloff,
+            s.relief,
+            s.shadow,
+            s.cone,
+            s.softness,
+        ]
+    }
+}
+
+impl Settings {
+    fn apply_absolute(&mut self, curve: &crate::animation::Curve, raw_t: f32) {
+        self.position = std::array::from_fn(|i| curve.value(i, raw_t, self.position[i]));
+        self.radius = curve.value(2, raw_t, self.radius).clamp(1., 20000.);
+        self.intensity = curve.value(3, raw_t, self.intensity).clamp(0., 2.);
+        self.angle = curve.value(4, raw_t, self.angle).clamp(-180., 180.);
+        self.elevation = curve.value(5, raw_t, self.elevation).clamp(5., 85.);
+        self.falloff = curve.value(6, raw_t, self.falloff).clamp(0.25, 5.);
+        self.relief = curve.value(7, raw_t, self.relief).clamp(0., 1.);
+        self.shadow = curve.value(8, raw_t, self.shadow).clamp(0., 1.);
+        self.cone = curve.value(9, raw_t, self.cone).clamp(4., 170.);
+        self.softness = curve.value(10, raw_t, self.softness).clamp(0., 1.);
+    }
+}
+
+#[cfg(test)]
+mod value_channel_regressions {
+    use super::*;
+    #[test]
+    fn legacy_light_settings_are_unchanged_without_absolute_channels() {
+        let mut settings = Settings::default();
+        let original = serde_json::to_value(settings).unwrap();
+        settings.apply_absolute(&crate::animation::Curve::default(), 0.5);
+        assert_eq!(original, serde_json::to_value(settings).unwrap());
     }
 }

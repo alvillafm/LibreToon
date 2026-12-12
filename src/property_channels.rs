@@ -1,8 +1,9 @@
 //! Absolute property channels, independent of legacy easing.
+use crate::channel_editor::show as channel_editor;
 use crate::{Editor, Mark, shared::SharedVec};
 use eframe::egui::{self, Pos2, Vec2};
 use serde::{Deserialize, Serialize};
-#[derive(Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) enum Interpolation {
     Hold,
     Linear,
@@ -10,20 +11,24 @@ pub(crate) enum Interpolation {
     Smooth,
     Bezier,
 }
-#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Key {
     pub frame: usize,
     pub value: f32,
     pub incoming: f32,
     pub outgoing: f32,
+    #[serde(default)]
+    pub linked: bool,
 }
-#[derive(Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Channel {
     pub property: usize,
     pub interpolation: Interpolation,
     pub keys: SharedVec<Key>,
+    #[serde(default)]
+    pub cycle: bool,
 }
-#[derive(Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Object {
     pub track: u64,
     pub channels: SharedVec<Channel>,
@@ -40,7 +45,7 @@ const LABELS: [&str; 8] = [
 ];
 impl Channel {
     pub fn valid(&self) -> bool {
-        self.property < 8
+        self.property < 512
             && self.keys.len() <= 10000
             && self.keys.iter().all(|k| {
                 k.frame < 10000
@@ -52,6 +57,12 @@ impl Channel {
     }
     pub fn sample(&self, frame: usize) -> Option<f32> {
         let first = self.keys.first()?;
+        let frame = if self.cycle && self.keys.len() > 1 && frame > self.keys.last()?.frame {
+            let end = self.keys.last()?.frame;
+            first.frame + (frame - first.frame) % (end - first.frame).max(1)
+        } else {
+            frame
+        };
         let end = self.keys.partition_point(|k| k.frame <= frame);
         if end == 0 {
             return Some(first.value);
@@ -101,13 +112,17 @@ pub(crate) fn evaluate(
     if layer.options.property_channels.is_empty() {
         return marks;
     }
+    let lookup: std::collections::HashMap<_, _> = layer
+        .options
+        .property_channels
+        .iter()
+        .map(|o| (o.track, o))
+        .collect();
+    if marks.iter().all(|m| !lookup.contains_key(&m.style.track)) {
+        return marks;
+    }
     for m in &mut marks {
-        let Some(object) = layer
-            .options
-            .property_channels
-            .iter()
-            .find(|o| o.track != 0 && o.track == m.style.track)
-        else {
+        let Some(object) = lookup.get(&m.style.track).filter(|_| m.style.track != 0) else {
             continue;
         };
         let old = values(m);
@@ -121,7 +136,7 @@ pub(crate) fn evaluate(
         }
         let center = Pos2::new(old[0], old[1]);
         let scale = Vec2::new(
-            v[3] / old[3].abs().max(0.001),
+            v[3] / if old[3].abs() < 0.001 { 0.001 } else { old[3] },
             v[4] / if old[4].abs() < 0.001 { 0.001 } else { old[4] },
         );
         let target = Pos2::new(v[0], v[1]);
@@ -137,6 +152,49 @@ pub(crate) fn evaluate(
     marks
 }
 impl Editor {
+    pub(crate) fn object_has_value_channels(&self, layer: usize, mark: usize) -> bool {
+        let track = self.doc.layers[layer].frames[self.frame][mark].style.track;
+        track != 0
+            && self.doc.layers[layer]
+                .options
+                .property_channels
+                .iter()
+                .any(|o| o.track == track && !o.channels.is_empty())
+    }
+    pub(crate) fn key_object_values(&mut self, layer: usize, mark: usize, edits: &[(usize, f32)]) {
+        let track = self.doc.layers[layer].frames[self.frame][mark].style.track;
+        if let Some(object) = self.doc.layers[layer]
+            .options
+            .property_channels
+            .iter_mut()
+            .find(|o| o.track == track && track != 0)
+        {
+            for &(property, value) in edits {
+                if !object.channels.iter().any(|c| c.property == property) {
+                    object.channels.push(Channel {
+                        property,
+                        ..Default::default()
+                    });
+                }
+                let c = object
+                    .channels
+                    .iter_mut()
+                    .find(|c| c.property == property)
+                    .unwrap();
+                let key = Key {
+                    frame: self.frame,
+                    value,
+                    incoming: 0.,
+                    outgoing: 0.,
+                    linked: true,
+                };
+                match c.keys.binary_search_by_key(&key.frame, |k| k.frame) {
+                    Ok(i) => c.keys[i] = key,
+                    Err(i) => c.keys.insert(i, key),
+                }
+            }
+        }
+    }
     pub(crate) fn property_channels_button(&mut self, ui: &mut egui::Ui) {
         if self.canvas.selected.len() != 1 || !self.canvas.partial.is_empty() {
             return;
@@ -156,6 +214,10 @@ impl Editor {
     }
     pub(crate) fn property_channels_window(&mut self, ctx: &egui::Context) {
         let open_id = egui::Id::unique("absolute-curves-open");
+        if self.property_curves_requested {
+            ctx.data_mut(|d| d.insert_temp(open_id, true));
+            self.property_curves_requested = false;
+        }
         let mut open = ctx.data(|d| d.get_temp::<bool>(open_id)).unwrap_or(false);
         if !open {
             return;
@@ -211,129 +273,7 @@ impl Editor {
                     ui.label("No keys for this property yet.");
                     return;
                 }
-                ui.horizontal(|ui| {
-                    for (mode, label) in [
-                        (Interpolation::Hold, "Hold"),
-                        (Interpolation::Linear, "Linear"),
-                        (Interpolation::Smooth, "Smooth"),
-                        (Interpolation::Bezier, "Bezier"),
-                    ] {
-                        changed |= ui
-                            .selectable_value(&mut c.interpolation, mode, label)
-                            .changed();
-                    }
-                });
-                let (rect, response) = ui.allocate_exact_size(
-                    Vec2::new(ui.available_width(), 150.),
-                    egui::Sense::click_and_drag(),
-                );
-                let min = c.keys.iter().map(|k| k.value).fold(f32::INFINITY, f32::min);
-                let max = c
-                    .keys
-                    .iter()
-                    .map(|k| k.value)
-                    .fold(f32::NEG_INFINITY, f32::max);
-                let range = (max - min).max(1.);
-                let last = c.keys.last().map_or(1, |k| k.frame.max(1));
-                let point = |f: usize, v: f32| {
-                    Pos2::new(
-                        rect.left() + rect.width() * f as f32 / last as f32,
-                        rect.bottom() - 8. - (rect.height() - 16.) * (v - min) / range,
-                    )
-                };
-                let points: Vec<_> = (0..=last.min(500))
-                    .map(|i| {
-                        let f = i * last / last.clamp(1, 500);
-                        point(f, c.sample(f).unwrap_or(0.))
-                    })
-                    .collect();
-                ui.painter().add(egui::Shape::line(
-                    points,
-                    egui::Stroke::new(1.5, crate::themes::accent()),
-                ));
-                for k in &c.keys {
-                    ui.painter().circle_filled(
-                        point(k.frame, k.value),
-                        4.,
-                        crate::themes::accent(),
-                    );
-                }
-                if response.drag_started()
-                    && let Some(p) = response.interact_pointer_pos()
-                {
-                    let index = c
-                        .keys
-                        .iter()
-                        .enumerate()
-                        .min_by(|(_, a), (_, b)| {
-                            point(a.frame, a.value)
-                                .distance_sq(p)
-                                .total_cmp(&point(b.frame, b.value).distance_sq(p))
-                        })
-                        .map(|(i, _)| i);
-                    ui.data_mut(|d| d.insert_temp(open_id.with("drag"), (index, min, range, last)));
-                }
-                if response.dragged()
-                    && let (Some(p), Some((Some(i), lo, range, last))) = (
-                        response.interact_pointer_pos(),
-                        ui.data(|d| {
-                            d.get_temp::<(Option<usize>, f32, f32, usize)>(open_id.with("drag"))
-                        }),
-                    )
-                {
-                    let before = i.checked_sub(1).map_or(0, |j| c.keys[j].frame + 1);
-                    let after = c
-                        .keys
-                        .get(i + 1)
-                        .map_or(9999, |k| k.frame.saturating_sub(1));
-                    c.keys[i].frame = (((p.x - rect.left()) / rect.width() * last as f32)
-                        .round()
-                        .max(0.) as usize)
-                        .clamp(before, after);
-                    c.keys[i].value =
-                        lo + (rect.bottom() - 8. - p.y) / (rect.height() - 16.) * range;
-                    changed = true;
-                }
-                let mut remove = None;
-                egui::ScrollArea::vertical()
-                    .max_height(160.)
-                    .show(ui, |ui| {
-                        for (i, k) in c.keys.iter_mut().enumerate() {
-                            ui.push_id(i, |ui| {
-                                ui.horizontal(|ui| {
-                                    ui.label(format!("Frame {}", k.frame + 1));
-                                    changed |= ui
-                                        .add(egui::DragValue::new(&mut k.value).speed(0.2))
-                                        .changed();
-                                    if c.interpolation == Interpolation::Bezier {
-                                        ui.label("In / Out");
-                                        changed |= ui
-                                            .add(egui::DragValue::new(&mut k.incoming).speed(0.01))
-                                            .changed();
-                                        changed |= ui
-                                            .add(egui::DragValue::new(&mut k.outgoing).speed(0.01))
-                                            .changed();
-                                    }
-                                    if crate::design::button(
-                                        ui,
-                                        crate::design::Icon::Trash,
-                                        "",
-                                        "Delete key",
-                                        false,
-                                        true,
-                                    )
-                                    .clicked()
-                                    {
-                                        remove = Some(i);
-                                    }
-                                });
-                            });
-                        }
-                    });
-                if let Some(i) = remove {
-                    c.keys.remove(i);
-                    changed = true;
-                }
+                changed |= channel_editor(ui, c, self.frame);
             });
         ctx.data_mut(|d| {
             d.insert_temp(open_id, open);
@@ -358,6 +298,7 @@ impl Editor {
                 value,
                 incoming: 0.,
                 outgoing: 0.,
+                linked: true,
             };
             match c.keys.binary_search_by_key(&self.frame, |k| k.frame) {
                 Ok(i) => c.keys[i] = key,
@@ -393,6 +334,60 @@ impl Editor {
         }
     }
 }
+
+pub(crate) fn segment_editor(
+    ui: &mut egui::Ui,
+    curve: &mut crate::animation::Curve,
+    labels: &[String],
+    first: &[f32],
+    last: &[f32],
+    frames: usize,
+    phase: f32,
+) {
+    if labels.is_empty() {
+        return;
+    }
+    egui::CollapsingHeader::new("Property values · absolute channels").default_open(true).show(ui,|ui|{
+ ui.label("Edit actual values between these animation keys. Legacy easing stays unchanged for other properties.");
+ let id=ui.scope_id().with("absolute-property-index");let mut index=ui.data(|d|d.get_temp::<usize>(id)).unwrap_or(0).min(labels.len()-1);
+ egui::ComboBox::from_id_salt("absolute-target-property").selected_text(&labels[index]).show_ui(ui,|ui|{for(i,name)in labels.iter().enumerate(){if !name.is_empty(){ui.selectable_value(&mut index,i,name);}}});ui.data_mut(|d|d.insert_temp(id,index));
+ if labels[index].is_empty(){index=labels.iter().position(|s|!s.is_empty()).unwrap_or(0);}
+ let mut enabled=curve.absolute.iter().any(|c|c.property==index);
+ if ui.checkbox(&mut enabled,"Animate this property with values").changed(){if enabled{curve.absolute_span=frames.clamp(2,10000);curve.absolute.push(Channel{property:index,keys:vec![Key{frame:0,value:first[index],incoming:0.,outgoing:0.,linked:true},Key{frame:curve.absolute_span-1,value:last[index],incoming:0.,outgoing:0.,linked:true}].into(),..Default::default()});}else{curve.absolute.retain(|c|c.property!=index);}}
+ let at=(phase.max(0.)*curve.absolute_span.saturating_sub(1) as f32).round() as usize;
+ if let Some(c)=curve.absolute.iter_mut().find(|c|c.property==index){if crate::design::button(ui,crate::design::Icon::KeyAdd,"Key at playhead","Insert a value key at this segment frame",false,true).clicked(){let k=Key{frame:at.min(9999),value:c.sample(at).unwrap_or(first[index]),incoming:0.,outgoing:0.,linked:true};match c.keys.binary_search_by_key(&k.frame,|k|k.frame){Ok(_)=>{},Err(i)=>c.keys.insert(i,k)}}crate::channel_editor::show(ui,c,at);}
+ });
+}
+
+impl Editor {
+    pub(crate) fn open_property_curves(&mut self) {
+        if !self.canvas.selected.is_empty()
+            && !matches!(
+                self.tool,
+                crate::canvas::Tool::Bones
+                    | crate::canvas::Tool::Puppet
+                    | crate::canvas::Tool::Camera
+            )
+        {
+            self.studio.command_search = None;
+            self.property_curves_requested = true;
+            return;
+        }
+        self.animation.graph_open = true;
+        self.animation.select_property_target(match self.tool {
+            crate::canvas::Tool::Bones => 2,
+            crate::canvas::Tool::Puppet => 5,
+            crate::canvas::Tool::Camera => 1,
+            _ => {
+                if self.doc.layers[self.layer].options.light.is_some() {
+                    3
+                } else {
+                    4
+                }
+            }
+        });
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -411,6 +406,7 @@ mod tests {
         mark.style.track = 42;
         doc.layers[0].frames[0] = vec![mark.clone()].into();
         let make = |property, a, b| Channel {
+            cycle: false,
             property,
             interpolation: Interpolation::Linear,
             keys: vec![
@@ -419,12 +415,14 @@ mod tests {
                     value: a,
                     incoming: 0.,
                     outgoing: 0.,
+                    linked: true,
                 },
                 Key {
                     frame: 10,
                     value: b,
                     incoming: 0.,
                     outgoing: 0.,
+                    linked: true,
                 },
             ]
             .into(),
@@ -473,7 +471,7 @@ mod tests {
             false,
             std::path::Path::new("target/qa/storyboard.png"),
             |_, e| {
-                e.animation.storyboard_open = true;
+                e.enter_storyboard();
             },
         );
         crate::manual_visuals::screenshot_setup(
@@ -484,9 +482,114 @@ mod tests {
             std::path::Path::new("target/qa/property-curves.png"),
             |ctx, e| {
                 e.canvas.selected = vec![(0, 0)];
+                e.doc.layers[0].frames[0][0].style.track = 42;
+                e.doc.layers[0].options.property_channels = vec![Object {
+                    track: 42,
+                    channels: vec![Channel {
+                        property: 0,
+                        interpolation: Interpolation::Bezier,
+                        keys: vec![
+                            Key {
+                                frame: 0,
+                                value: 390.,
+                                incoming: 0.,
+                                outgoing: 25.,
+                                linked: true,
+                            },
+                            Key {
+                                frame: 23,
+                                value: 700.,
+                                incoming: 0.,
+                                outgoing: 0.,
+                                linked: true,
+                            },
+                        ]
+                        .into(),
+                        ..Default::default()
+                    }]
+                    .into(),
+                }]
+                .into();
                 ctx.data_mut(|d| d.insert_temp(egui::Id::unique("absolute-curves-open"), true));
             },
         );
+    }
+    #[test]
+    fn rig_channels_keep_endpoint_values_and_repeat_cycles() {
+        let c = Channel {
+            property: 0,
+            interpolation: Interpolation::Linear,
+            cycle: true,
+            keys: vec![
+                Key {
+                    frame: 0,
+                    value: 10.,
+                    incoming: 0.,
+                    outgoing: 0.,
+                    linked: true,
+                },
+                Key {
+                    frame: 10,
+                    value: 30.,
+                    incoming: 0.,
+                    outgoing: 0.,
+                    linked: true,
+                },
+            ]
+            .into(),
+        };
+        let curve = crate::animation::Curve {
+            absolute: vec![c].into(),
+            absolute_span: 11,
+            ..Default::default()
+        };
+        let pin = crate::rig::Pin {
+            id: 1,
+            name: "Pin".into(),
+            rest: [0., 0.],
+            keys: vec![
+                crate::rig::PinKey {
+                    frame: 0,
+                    position: [0., 5.],
+                    curve: curve.clone(),
+                },
+                crate::rig::PinKey {
+                    frame: 10,
+                    position: [0., 15.],
+                    curve: Default::default(),
+                },
+            ]
+            .into(),
+        };
+        assert_eq!(crate::rig::pin_value(&pin, 0).x, 10.);
+        assert_eq!(crate::rig::pin_value(&pin, 5).x, 20.);
+        assert_eq!(crate::rig::pin_value(&pin, 10).x, 30.);
+        assert_eq!(crate::rig::pin_value(&pin, 15).x, 20.);
+        assert_eq!(crate::rig::pin_value(&pin, 5).y, 10.);
+        let bone = crate::rig::Bone {
+            id: 2,
+            name: "Bone".into(),
+            parent: None,
+            start: [0., 0.],
+            end: [0., 10.],
+            radius: 10.,
+            ik: false,
+            targets: Default::default(),
+            keys: vec![
+                crate::rig::BoneKey {
+                    curve,
+                    ..Default::default()
+                },
+                crate::rig::BoneKey {
+                    frame: 10,
+                    ..Default::default()
+                },
+            ]
+            .into(),
+        };
+        assert_eq!(crate::rig::bone_value(&bone, 5).translation[0], 20.);
+        assert_eq!(crate::rig::bone_value(&bone, 10).translation[0], 30.);
+        assert_eq!(crate::rig::bone_value(&bone, 15).translation[0], 20.);
     }
     #[test]
     fn interpolation_and_validation() {
@@ -497,12 +600,14 @@ mod tests {
                     value: 10.,
                     incoming: 0.,
                     outgoing: 0.,
+                    linked: true,
                 },
                 Key {
                     frame: 10,
                     value: 30.,
                     incoming: 0.,
                     outgoing: 0.,
+                    linked: true,
                 },
             ]
             .into(),

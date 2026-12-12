@@ -382,6 +382,7 @@ impl Editor {
         self.hub.home = true;
     }
     fn park_document(&mut self) {
+        self.exit_storyboard();
         self.finish_raster_stroke();
         self.finish_rig_gesture();
         self.finish_pending_pen();

@@ -3,6 +3,30 @@ use crate::{Editor, canvas::Tool, i18n::tr};
 use eframe::egui::{self, Color32, FontId, Rect, Vec2};
 
 type Hint = (&'static str, &'static str);
+const STORYBOARD_HINTS: &[Hint] = &[
+    ("Tools → Storyboard", "Open the sketch editor"),
+    ("Click panel preview", "Select a sketch panel"),
+    ("Drag panel title", "Reorder panels within a scene"),
+    ("Drag scene heading", "Reorder scenes and their panels"),
+    ("Frames field", "Change the selected panel duration"),
+    ("Clone icon", "Duplicate a panel independently"),
+    (
+        "Drag sound clip / edges",
+        "Move / trim global animatic audio",
+    ),
+    (
+        "Return to animation",
+        "Restore animation without sketch artwork",
+    ),
+];
+const CURVE_HINTS: &[Hint] = &[
+    ("Shift + click key", "Select multiple property keys"),
+    ("Drag keys", "Move selected property keys"),
+    ("Bezier: drag white handle", "Adjust tangent slope"),
+    ("Alt + drag handle", "Break tangent linkage"),
+    ("Copy keys / Paste at playhead", "Reuse key animation"),
+    ("Cycle", "Repeat this property's keys"),
+];
 
 pub(crate) fn gestures(tool: Tool) -> &'static [Hint] {
     match tool {
@@ -336,6 +360,11 @@ impl Editor {
             .map(crate::studio::Binding::label)
             .unwrap_or_default();
         let mut lines = vec![format!("{}  {}", self.tool.name(), shortcut)];
+        if self.storyboard_active() {
+            lines.push("Storyboard · sketches stay separate from animation".into());
+            lines.push("Click panel · select sketch | Drag title · reorder".into());
+        }
+
         lines.extend(
             self.helper_gestures()
                 .iter()
@@ -418,11 +447,19 @@ impl Editor {
         {
             ui.label(format!("{} · {}", alias.label(), tr("Redo alternative")));
         }
-        for (heading, hints) in FIXED.iter().copied().chain(
-            crate::studio::TOOLS
-                .iter()
-                .map(|t| (t.name(), gestures(*t))),
-        ) {
+        for (heading, hints) in FIXED
+            .iter()
+            .copied()
+            .chain([
+                ("Storyboard", STORYBOARD_HINTS),
+                ("Property Curves", CURVE_HINTS),
+            ])
+            .chain(
+                crate::studio::TOOLS
+                    .iter()
+                    .map(|t| (t.name(), gestures(*t))),
+            )
+        {
             let matching: Vec<_> = hints
                 .iter()
                 .filter(|(key, action)| {

@@ -700,6 +700,34 @@ impl Editor {
                     top_menu(ui, "Herramientas", |ui| {
                         if button(
                             ui,
+                            Icon::Tween,
+                            "Property Curves",
+                            "Edit object, rig, camera, light and effect property values",
+                            false,
+                            !self.hub.home,
+                        )
+                        .clicked()
+                        {
+                            self.open_property_curves();
+                            ui.close();
+                        }
+
+                        if button(
+                            ui,
+                            Icon::Film,
+                            "Storyboard",
+                            "Draw sketch panels and edit the animatic",
+                            self.storyboard_active(),
+                            !self.hub.home,
+                        )
+                        .clicked()
+                        {
+                            self.enter_storyboard();
+                            ui.close();
+                        }
+
+                        if button(
+                            ui,
                             Icon::CommandHelper,
                             "Find a command…",
                             "",
@@ -735,7 +763,10 @@ impl Editor {
                             ui.close();
                         }
                         crate::design::category(ui, "VERSIÓN ACTUAL:");
-                        ui.label(env!("CARGO_PKG_VERSION"));
+                        ui.label(format!(
+                            "{} · Storyboard Edition",
+                            env!("CARGO_PKG_VERSION")
+                        ));
                     });
                     ui.add_space(12.);
                     ui.separator();
@@ -1117,7 +1148,11 @@ impl Editor {
                             }
                         }
                     } else {
-                        self.scene_dropdown(ui);
+                        if self.storyboard_active() {
+                            ui.strong("Storyboard · sketch editor");
+                        } else {
+                            self.scene_dropdown(ui);
+                        }
                         ui.label(
                             egui::RichText::new(crate::i18n::tr(" /  Escenario"))
                                 .size(11.)

@@ -338,6 +338,19 @@ impl Band {
     fn evaluate<'a>(&'a self, base: &'a [Effect], frame: usize) -> std::borrow::Cow<'a, [Effect]> {
         let frame = frame as i32;
         let next = self.keys.partition_point(|key| key.frame <= frame);
+        if next == self.keys.len() && next >= 2 {
+            let previous = &self.keys[next - 2];
+            let last = &self.keys[next - 1];
+            if let Some(curve) = previous.ease.as_ref().filter(|c| !c.absolute.is_empty()) {
+                let phase =
+                    (frame - previous.frame) as f32 / (last.frame - previous.frame).max(1) as f32;
+                let mut result = last.effects.to_vec();
+                for (i, e) in result.iter_mut().enumerate() {
+                    e.apply_value_channels(curve, phase, i);
+                }
+                return result.into();
+            }
+        }
         match (
             next.checked_sub(1).and_then(|i| self.keys.get(i)),
             self.keys.get(next),
@@ -346,28 +359,57 @@ impl Band {
             (None, Some(key)) | (Some(key), None) => key.effects.as_slice().into(),
             (Some(a), Some(b)) => {
                 let t = (frame - a.frame) as f32 / (b.frame - a.frame) as f32;
+                let raw_t = t;
                 let t = a.ease.as_ref().map_or(t, |curve| curve.time(t));
-                if t == 0. {
+                if t == 0. && a.ease.as_ref().is_none_or(|c| c.absolute.is_empty()) {
                     return a.effects.as_slice().into();
                 }
                 let lerp = |a: f32, b: f32| a + (b - a) * t;
                 a.effects
                     .iter()
                     .zip(b.effects.iter())
-                    .map(|(a, b)| Effect {
-                        kind: a.kind,
-                        enabled: a.enabled,
-                        values: std::array::from_fn(|i| lerp(a.values[i], b.values[i])),
-                        color: std::array::from_fn(|i| {
-                            lerp(a.color[i] as f32, b.color[i] as f32).round() as u8
-                        }),
-                        grain_seed: 0,
-                        curves: std::array::from_fn(|i| {
-                            blend_curve(&a.curves[i], a.channels[i], &b.curves[i], b.channels[i], t)
-                        }),
-                        channels: std::array::from_fn(|i| {
-                            std::array::from_fn(|j| lerp(a.channels[i][j], b.channels[i][j]))
-                        }),
+                    .enumerate()
+                    .map(|(effect_index, (first, last))| {
+                        let curve = a.ease.as_ref();
+                        let (a, b) = (first, last);
+                        let mut effect = Effect {
+                            kind: a.kind,
+                            enabled: a.enabled,
+                            values: std::array::from_fn(|i| {
+                                curve
+                                    .map_or_else(
+                                        || lerp(a.values[i], b.values[i]),
+                                        |c| {
+                                            c.value(
+                                                effect_index * 26 + i,
+                                                raw_t,
+                                                lerp(a.values[i], b.values[i]),
+                                            )
+                                        },
+                                    )
+                                    .clamp(-360., 360.)
+                            }),
+                            color: std::array::from_fn(|i| {
+                                lerp(a.color[i] as f32, b.color[i] as f32).round() as u8
+                            }),
+                            grain_seed: 0,
+                            curves: std::array::from_fn(|i| {
+                                blend_curve(
+                                    &a.curves[i],
+                                    a.channels[i],
+                                    &b.curves[i],
+                                    b.channels[i],
+                                    t,
+                                )
+                            }),
+                            channels: std::array::from_fn(|i| {
+                                std::array::from_fn(|j| lerp(a.channels[i][j], b.channels[i][j]))
+                            }),
+                        };
+                        if let Some(curve) = curve {
+                            effect.apply_value_channels(curve, raw_t, effect_index);
+                        }
+                        effect
                     })
                     .collect::<Vec<_>>()
                     .into()
@@ -1430,6 +1472,22 @@ enum StackEdit {
 }
 
 impl StackEdit {
+    fn remap_channels(&self, curve: &mut crate::animation::Curve) {
+        curve.absolute.retain_mut(|channel| {
+            let index = channel.property / 26;
+            let mapped = match *self {
+                Self::Add(_) => index,
+                Self::Remove(at) if index == at => return false,
+                Self::Remove(at) => index - usize::from(index > at),
+                Self::Move(from, to) if index == from => to,
+                Self::Move(from, to) if from < to && index > from && index <= to => index - 1,
+                Self::Move(from, to) if to < from && index >= to && index < from => index + 1,
+                Self::Move(_, _) => index,
+            };
+            channel.property = mapped * 26 + channel.property % 26;
+            true
+        });
+    }
     fn apply(&self, effects: &mut crate::shared::SharedVec<Effect>) {
         match self {
             Self::Add(effect) => effects.push(effect.clone()),
@@ -2096,6 +2154,9 @@ impl Editor {
                     for band in bands {
                         for key in &mut band.keys {
                             edit.apply(&mut key.effects);
+                            if let Some(curve) = &mut key.ease {
+                                edit.remap_channels(curve);
+                            }
                         }
                     }
                 }
@@ -2120,6 +2181,155 @@ impl Editor {
         }
         if !ui.input(|i| i.pointer.primary_down()) {
             self.post.transaction = false;
+        }
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn effect_cache_matches_uncached_render_after_parameter_and_input_changes() {
+    let mut cache = EffectCache::default();
+    let mut effects = [Effect::new(Kind::Gaussian), Effect::new(Kind::Glow)];
+    let mut input = vec![0; 16 * 16 * 4];
+    input[512..516].copy_from_slice(&[255; 4]);
+    for index in 0..3 {
+        if index == 1 {
+            effects[1].values[2] = 0.5;
+        }
+        if index == 2 {
+            input[513] = 190;
+        }
+        let mut expected = input.clone();
+        let mut actual = input.clone();
+        apply(&mut expected, 16, 16, &effects, 1.);
+        cache.apply(&mut actual, 16, 16, &effects, 1.);
+        assert_eq!(actual, expected);
+    }
+}
+
+pub(crate) fn graph_properties(
+    layer: &crate::document::Layer,
+    band: usize,
+    key: usize,
+) -> (Vec<String>, Vec<f32>, Vec<f32>) {
+    let Some(b) = layer
+        .options
+        .adjustment_bands
+        .as_ref()
+        .and_then(|b| b.get(band))
+    else {
+        return Default::default();
+    };
+    let Some(a) = b.keys.get(key) else {
+        return Default::default();
+    };
+    let last = b.keys.get(key + 1).unwrap_or(a);
+    let mut names = vec![];
+    let mut first = vec![];
+    let mut end = vec![];
+    for (i, (a, b)) in a.effects.iter().zip(&last.effects).enumerate() {
+        let labels: &[&str] = match a.kind {
+            Kind::Hue => &["Hue °", "Saturation", "Lightness"],
+            Kind::Glow => &["Brightness threshold", "Radius", "Intensity"],
+            Kind::Vignette => &["Intensity", "Start radius", "Softness"],
+            Kind::Harmony => &["Tint amount", "Preserve lighting"],
+            Kind::Gaussian | Kind::Lens => &["Radius"],
+            Kind::Sharpen => &["Intensity", "Radius"],
+            Kind::Exposure => &["Exposure", "Contrast"],
+            Kind::Posterize => &["Color steps"],
+            Kind::Outline => &["Distance", "Edge softness", "Opacity"],
+            Kind::InnerShadow | Kind::RgbSplit => &["Distance", "Direction °", "Opacity"],
+            Kind::DirectionalBlur => &["Distance", "Direction °"],
+            Kind::Grain => &["Intensity", "Grain size", "Frame interval"],
+            Kind::Levels | Kind::Curves => &[
+                "Reserved parameter 1",
+                "Reserved parameter 2",
+                "Reserved parameter 3",
+            ],
+        };
+        for n in 0..26 {
+            let label = if n < 3 {
+                labels.get(n).copied().unwrap_or("")
+            } else if n < 23 && a.kind == Kind::Levels {
+                [
+                    "Input black",
+                    "Input white",
+                    "Gamma",
+                    "Output black",
+                    "Output white",
+                ][(n - 3) % 5]
+            } else if n >= 23 {
+                ["Red", "Green", "Blue"][n - 23]
+            } else {
+                ""
+            };
+            let component = if (3..23).contains(&n) {
+                ["Master", "Red", "Green", "Blue"][(n - 3) / 5]
+            } else {
+                ""
+            };
+            names.push(if label.is_empty() || label.starts_with("Reserved") {
+                String::new()
+            } else {
+                format!("{} · {} · {} {}", i + 1, a.kind.name(), component, label)
+            });
+            let value = |e: &Effect| {
+                if n < 3 {
+                    e.values[n]
+                } else if n < 23 {
+                    e.channels[(n - 3) / 5][(n - 3) % 5]
+                } else {
+                    f32::from(e.color[n - 23])
+                }
+            };
+            first.push(value(a));
+            end.push(value(b));
+        }
+    }
+    (names, first, end)
+}
+
+pub(crate) fn graph_phase(
+    layer: &crate::document::Layer,
+    band: usize,
+    key: usize,
+    frame: usize,
+    frames: usize,
+) -> f32 {
+    layer
+        .options
+        .adjustment_bands
+        .as_ref()
+        .and_then(|b| b.get(band))
+        .and_then(|b| b.keys.get(key))
+        .map_or(0., |k| {
+            (frame as f32 - k.frame as f32) / frames.saturating_sub(1).max(1) as f32
+        })
+}
+
+impl Effect {
+    fn apply_value_channels(&mut self, curve: &crate::animation::Curve, phase: f32, index: usize) {
+        let base = index * 26;
+        for n in 0..3 {
+            self.values[n] = curve
+                .value(base + n, phase, self.values[n])
+                .clamp(-360., 360.);
+        }
+        if self.kind == Kind::Levels {
+            for i in 0..4 {
+                for j in 0..5 {
+                    self.channels[i][j] = curve
+                        .value(base + 3 + i * 5 + j, phase, self.channels[i][j])
+                        .clamp(if j == 2 { 0.1 } else { 0. }, if j == 2 { 5. } else { 1. });
+                }
+                self.channels[i][1] = self.channels[i][1].max(self.channels[i][0] + 0.01).min(1.);
+            }
+        }
+        for n in 0..3 {
+            self.color[n] = curve
+                .value(base + 23 + n, phase, f32::from(self.color[n]))
+                .round()
+                .clamp(0., 255.) as u8;
         }
     }
 }
@@ -2612,27 +2822,5 @@ mod tests {
         doc.layers[1].visible = false;
         let pixels = render(&doc);
         assert_eq!(&pixels[left..left + 3], &[255, 0, 0]);
-    }
-}
-
-#[cfg(test)]
-#[test]
-fn effect_cache_matches_uncached_render_after_parameter_and_input_changes() {
-    let mut cache = EffectCache::default();
-    let mut effects = [Effect::new(Kind::Gaussian), Effect::new(Kind::Glow)];
-    let mut input = vec![0; 16 * 16 * 4];
-    input[512..516].copy_from_slice(&[255; 4]);
-    for index in 0..3 {
-        if index == 1 {
-            effects[1].values[2] = 0.5;
-        }
-        if index == 2 {
-            input[513] = 190;
-        }
-        let mut expected = input.clone();
-        let mut actual = input.clone();
-        apply(&mut expected, 16, 16, &effects, 1.);
-        cache.apply(&mut actual, 16, 16, &effects, 1.);
-        assert_eq!(actual, expected);
     }
 }

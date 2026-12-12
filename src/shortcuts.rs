@@ -37,6 +37,13 @@ pub enum Action {
     DeleteKey,
     FitCanvas,
     ToggleSidebar,
+    Storyboard,
+    StoryboardDraft,
+    PropertyCurves,
+    ExportAnimatic,
+    PlayAnimatic,
+    AddStoryboardPanel,
+    CloneStoryboardPanel,
 }
 // Append new entries: preferences from older versions keep their action indices.
 pub const ACTIONS: &[Action] = &[
@@ -74,6 +81,13 @@ pub const ACTIONS: &[Action] = &[
     Action::DeleteKey,
     Action::FitCanvas,
     Action::ToggleSidebar,
+    Action::Storyboard,
+    Action::StoryboardDraft,
+    Action::PropertyCurves,
+    Action::ExportAnimatic,
+    Action::PlayAnimatic,
+    Action::AddStoryboardPanel,
+    Action::CloneStoryboardPanel,
 ];
 impl Action {
     pub fn name(self) -> &'static str {
@@ -112,6 +126,13 @@ impl Action {
             Self::DeleteKey => "Eliminar fotograma clave",
             Self::FitCanvas => "Fit canvas",
             Self::ToggleSidebar => "Show / Hide Properties panel",
+            Self::Storyboard => "Storyboard editor",
+            Self::StoryboardDraft => "Show storyboard draft",
+            Self::PropertyCurves => "Property Curves",
+            Self::ExportAnimatic => "Export Animatic",
+            Self::PlayAnimatic => "Play / Pause Animatic",
+            Self::AddStoryboardPanel => "New storyboard panel",
+            Self::CloneStoryboardPanel => "Clone storyboard panel",
         }
     }
     pub fn icon(self) -> Icon {
@@ -150,6 +171,13 @@ impl Action {
             Self::DeleteKey => Icon::KeyRemove,
             Self::FitCanvas => Icon::Fit,
             Self::ToggleSidebar => Icon::Settings,
+            Self::Storyboard => Icon::Film,
+            Self::StoryboardDraft => Icon::Reference,
+            Self::PropertyCurves => Icon::Tween,
+            Self::ExportAnimatic => Icon::Export,
+            Self::PlayAnimatic => Icon::Play,
+            Self::AddStoryboardPanel => Icon::Plus,
+            Self::CloneStoryboardPanel => Icon::Copy,
         }
     }
 }
@@ -456,6 +484,19 @@ impl Editor {
             self.playing = false;
             self.restart_media_audio();
         }
+        if self.storyboard_active()
+            && matches!(
+                action,
+                Action::KeyAdd
+                    | Action::BlankKey
+                    | Action::ExtendExposure
+                    | Action::ShortenExposure
+                    | Action::DeleteKey
+                    | Action::Scenes
+            )
+        {
+            return;
+        }
         match action {
             Action::Undo => {
                 if !self.canvas.undo_pen() {
@@ -473,6 +514,23 @@ impl Editor {
                     .is_some_and(|c| crate::animation::camera_optics(c, self.frame).strength > 0.)
                 {
                     self.depth.hide_blur = !self.depth.hide_blur;
+                }
+            }
+            Action::PlayAnimatic => self.storyboard_play(),
+            Action::AddStoryboardPanel => self.storyboard_add_panel(false),
+            Action::CloneStoryboardPanel => self.storyboard_add_panel(true),
+            Action::Storyboard => {
+                if self.storyboard_active() {
+                    self.exit_storyboard();
+                } else {
+                    self.enter_storyboard();
+                }
+            }
+            Action::StoryboardDraft => self.toggle_storyboard_overlay(),
+            Action::PropertyCurves => self.open_property_curves(),
+            Action::ExportAnimatic => {
+                if self.storyboard_active() {
+                    self.open_export(false);
                 }
             }
             Action::FitCanvas => self.canvas.fit(),
