@@ -223,9 +223,16 @@ jobs:
 
       - name: Install macOS build prerequisites
         if: matrix.platform == 'macos' && (inputs.platform == 'all' || inputs.platform == 'macos')
+        timeout-minutes: 15
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
         run: |
-          command -v pkg-config >/dev/null || brew install pkgconf
-          brew install clamav
+          # Avoid lengthy source builds on Intel runners. Missing bottles fail
+          # explicitly; the antivirus scan below remains mandatory.
+          brew config
+          command -v pkg-config >/dev/null || brew install --force-bottle --verbose pkgconf
+          brew install --force-bottle --verbose clamav
+          clamscan --version
 
       - name: Isolate application and test data
         if: inputs.platform == 'all' || inputs.platform == matrix.platform
