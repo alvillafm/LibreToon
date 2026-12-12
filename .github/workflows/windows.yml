@@ -227,12 +227,8 @@ jobs:
         env:
           HOMEBREW_NO_AUTO_UPDATE: '1'
         run: |
-          # Avoid lengthy source builds on Intel runners. Missing bottles fail
-          # explicitly; the antivirus scan below remains mandatory.
-          brew config
           command -v pkg-config >/dev/null || brew install --force-bottle --verbose pkgconf
-          brew install --force-bottle --verbose clamav
-          clamscan --version
+          python3 scripts/packaging/install_macos_clamav.py
 
       - name: Isolate application and test data
         if: inputs.platform == 'all' || inputs.platform == matrix.platform
@@ -254,7 +250,9 @@ jobs:
 
       - name: Test package security gates without external services
         if: inputs.platform == 'all' || inputs.platform == matrix.platform
-        run: python3 scripts/packaging/test_security.py
+        run: |
+          python3 scripts/packaging/test_security.py
+          python3 scripts/packaging/test_install_macos_clamav.py
 
       - name: Run application regression tests
         if: inputs.platform == 'all' || inputs.platform == matrix.platform
