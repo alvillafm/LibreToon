@@ -1,3 +1,5 @@
+Actualización del 12 de diciembre de 2026 · Storyboard: planos y pistas comparten una escala temporal y desplazamiento. Solo se generan miniaturas e interacciones de planos visibles; una regresión compara el trabajo de dibujo con 10 y 400 planos. El arrastre conserva el estado de los clips que salen del viewport. La captura de micrófono mantiene el dispositivo y la conversión WAV en un trabajador, con un búfer mono limitado por diez minutos y 64 MiB por recurso. No se ha medido latencia física de entrada de audio.
+
 # Cambios de rendimiento en curso · 23 de noviembre de 2026
 
 Actualización del 24 de noviembre: caché de caras/barreras del bote por geometría, cálculo de rellenos complejos de un clic fuera del hilo UI y presupuesto conjunto configurable de imágenes residentes GPU (cuadros, capas y normales). La comprobación de admisión de un recurso ya no suma toda la biblioteca. Las cachés no alteran la geometría ni la resolución de exportación.

@@ -32,3 +32,11 @@ Storyboard, draft display, Property Curves, animatic playback/export and panel c
 - README/manual relative links and manifest/lockfile version consistency: passed.
 
 Evidence is in `target/qa/storyboard-edition-*.log`, `target/qa/storyboard-edition.png`, `target/qa/property-curves.png` and `target/qa/storyboard-animatic-test.mp4`. The MkDocs package was not installed in the local Python runtime, so the complete website was not rebuilt locally; changed Markdown links were checked directly.
+
+## 12 December refinement
+
+The card strip is now a proportional shot timeline sharing a ruler and scroll position with multitrack audio. Panel edges ripple duration changes; panel bodies move within or between scenes. Scene frames have native custom colors. Zoom, fit, scrollbars and drag autoscroll support long animatics. Empty audio tracks remain available after moving clips. Track render clipping is isolated per row.
+
+Voice-over capture uses CPAL on a worker, with input metering, bounded mono PCM and embedded WAV takes. Saving, returning, Home and window close finalize a running take. A take that outlasts the animatic extends its final panel; the insertion and timing undo together. macOS packaging declares microphone usage. Hardware capture is not exercised by automated tests; conversion, native persistence and take insertion use synthetic PCM fixtures.
+
+Refinement regression results: 600 Rust tests passed (67 opt-in tests ignored in the general run); the Storyboard opt-in group passed 8 tests, including headless captures and encoded video/audio checks. Thirteen packaging tests passed, including the macOS microphone-usage declaration. The Clippy budget reports no new warnings. Evidence: `target/qa/storyboard-timeline-tests-complete.log`, `storyboard-timeline-integration.log`, `storyboard-native-packaging.log` and `storyboard-timeline-clippy-complete.jsonl`.

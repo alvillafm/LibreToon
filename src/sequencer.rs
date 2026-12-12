@@ -1239,7 +1239,7 @@ impl Editor {
                     if button(ui, Icon::Reference, "", "Shift & Trace", self.animation.frame_workflow.tracing(), true).clicked() {
                         self.toggle_shift_trace();
                     }
-                    if button(ui,Icon::Reference,"","Show storyboard draft",self.storyboard.overlay,!self.storyboard_active()).clicked(){self.toggle_storyboard_overlay();}
+                    if button(ui,Icon::StoryboardDraft,"","Show storyboard draft",self.storyboard.overlay,!self.storyboard_active()).clicked(){self.toggle_storyboard_overlay();}
                     if button(ui, Icon::Onion, "", "Papel cebolla", self.onion, true).clicked() {
                         self.onion = !self.onion;
                     }

@@ -6,10 +6,24 @@ type Hint = (&'static str, &'static str);
 const STORYBOARD_HINTS: &[Hint] = &[
     ("Tools → Storyboard", "Open the sketch editor"),
     ("Click panel preview", "Select a sketch panel"),
-    ("Drag panel title", "Reorder panels within a scene"),
+    (
+        "Drag panel body",
+        "Reorder or move a panel to another scene",
+    ),
     ("Drag scene heading", "Reorder scenes and their panels"),
-    ("Frames field", "Change the selected panel duration"),
+    (
+        "Drag panel edges / Frames",
+        "Trim the panel and ripple the following panels",
+    ),
     ("Clone icon", "Duplicate a panel independently"),
+    (
+        "Record / Stop recording",
+        "Capture a voice-over take from the playhead",
+    ),
+    (
+        "Shift + wheel / scrollbar",
+        "Navigate the shared panel and audio timeline",
+    ),
     (
         "Drag sound clip / edges",
         "Move / trim global animatic audio",
@@ -362,7 +376,7 @@ impl Editor {
         let mut lines = vec![format!("{}  {}", self.tool.name(), shortcut)];
         if self.storyboard_active() {
             lines.push("Storyboard · sketches stay separate from animation".into());
-            lines.push("Click panel · select sketch | Drag title · reorder".into());
+            lines.push("Click panel · select | Drag body · reorder | Drag edges · trim".into());
         }
 
         lines.extend(

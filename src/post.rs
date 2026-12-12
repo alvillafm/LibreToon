@@ -2310,24 +2310,22 @@ pub(crate) fn graph_phase(
 impl Effect {
     fn apply_value_channels(&mut self, curve: &crate::animation::Curve, phase: f32, index: usize) {
         let base = index * 26;
-        for n in 0..3 {
-            self.values[n] = curve
-                .value(base + n, phase, self.values[n])
-                .clamp(-360., 360.);
+        for (n, value) in self.values.iter_mut().enumerate() {
+            *value = curve.value(base + n, phase, *value).clamp(-360., 360.);
         }
         if self.kind == Kind::Levels {
-            for i in 0..4 {
-                for j in 0..5 {
-                    self.channels[i][j] = curve
-                        .value(base + 3 + i * 5 + j, phase, self.channels[i][j])
+            for (i, channel) in self.channels.iter_mut().enumerate() {
+                for (j, value) in channel.iter_mut().enumerate() {
+                    *value = curve
+                        .value(base + 3 + i * 5 + j, phase, *value)
                         .clamp(if j == 2 { 0.1 } else { 0. }, if j == 2 { 5. } else { 1. });
                 }
-                self.channels[i][1] = self.channels[i][1].max(self.channels[i][0] + 0.01).min(1.);
+                channel[1] = channel[1].max(channel[0] + 0.01).min(1.);
             }
         }
-        for n in 0..3 {
-            self.color[n] = curve
-                .value(base + 23 + n, phase, f32::from(self.color[n]))
+        for (n, value) in self.color.iter_mut().take(3).enumerate() {
+            *value = curve
+                .value(base + 23 + n, phase, f32::from(*value))
                 .round()
                 .clamp(0., 255.) as u8;
         }

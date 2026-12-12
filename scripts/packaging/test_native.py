@@ -4,6 +4,7 @@ import hashlib
 import importlib.util
 import io
 import json
+import plistlib
 from pathlib import Path
 import sys
 import tempfile
@@ -52,6 +53,8 @@ class NativePackages(unittest.TestCase):
                     self.assertTrue((contents/"Resources/BUILD-INFO.txt").is_file())
                     self.assertFalse((contents/"Resources/assets/tools").exists())
                     self.assertTrue((contents/"Info.plist").is_file())
+                    info=plistlib.loads((contents/"Info.plist").read_bytes())
+                    self.assertIn("voice-over",info["NSMicrophoneUsageDescription"])
                 elif args[0] in ("iconutil","ditto","hdiutil"):
                     Path(args[-1]).write_bytes(b"tool output fixture")
             def fake_symlink(path,target,*args,**kwargs):

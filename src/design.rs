@@ -12,6 +12,9 @@ pub enum Icon {
     Bulb,
     Mouth,
     CommandHelper,
+    StoryboardDraft,
+    Microphone,
+    Stop,
     Minus,
     Pin,
     Tag,
@@ -1149,6 +1152,29 @@ pub fn draw(p: &egui::Painter, r: Rect, icon: Icon, c: Color32) {
             path(&[(2., 7.), (10., 3.), (18., 7.), (10., 11.), (2., 7.)]);
             path(&[(2., 11.), (10., 15.), (18., 11.)]);
             path(&[(2., 15.), (10., 19.), (18., 15.)]);
+        }
+        Icon::StoryboardDraft => {
+            rect(2., 2., 16., 16.);
+            p.circle_stroke(pt(10., 7.), 2.2 * scale, s);
+            path(&[(6., 16.), (7., 12.), (13., 12.), (14., 16.)]);
+            line((10., 10.), (10., 15.));
+            line((3., 4.), (5., 4.));
+        }
+        Icon::Microphone => {
+            rect(7., 2., 6., 10.);
+            path(&[
+                (4., 8.),
+                (4., 12.),
+                (7., 15.),
+                (13., 15.),
+                (16., 12.),
+                (16., 8.),
+            ]);
+            line((10., 15.), (10., 19.));
+            line((6., 19.), (14., 19.));
+        }
+        Icon::Stop => {
+            p.rect_filled(egui::Rect::from_min_max(pt(5., 5.), pt(15., 15.)), 1., c);
         }
         Icon::Film => {
             rect(2., 3., 16., 14.);

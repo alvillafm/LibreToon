@@ -331,6 +331,9 @@ impl Editor {
     }
 
     pub(crate) fn toggle_timeline_play(&mut self) {
+        if self.storyboard.recording.is_some() {
+            return;
+        }
         self.finish_pending_pen();
         self.animation.play_all = false;
         self.playing = !self.playing;

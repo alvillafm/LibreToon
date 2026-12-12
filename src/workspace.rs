@@ -714,7 +714,7 @@ impl Editor {
 
                         if button(
                             ui,
-                            Icon::Film,
+                            Icon::StoryboardDraft,
                             "Storyboard",
                             "Draw sketch panels and edit the animatic",
                             self.storyboard_active(),

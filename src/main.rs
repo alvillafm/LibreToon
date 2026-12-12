@@ -99,6 +99,8 @@ mod spatial;
 mod startup;
 mod storage;
 mod storyboard;
+mod storyboard_pdf;
+mod storyboard_timeline;
 mod studio;
 #[cfg(test)]
 mod studio_tests;
@@ -117,6 +119,7 @@ mod vector;
 mod vector_trim;
 mod view_options;
 mod visual_controls;
+mod voice_recording;
 mod width;
 mod workspace;
 mod xfl;
@@ -471,6 +474,7 @@ impl eframe::App for Editor {
             self.recover();
         }
         if ctx.input(|i| i.viewport().close_requested()) {
+            self.finish_storyboard_recording();
             if self.project_save.busy() {
                 self.project_save.quit_after_save = true;
                 ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);

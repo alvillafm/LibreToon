@@ -3957,9 +3957,8 @@ mod audit_log_tests {
     }
 }
 
-// Headless visual QA shares the export rasterizer; it never changes application rendering.
-#[cfg(test)]
-pub(crate) fn raster_ui_test(
+// Rasterize an independent UI context for storyboard PDF pages and headless visual QA.
+pub(crate) fn raster_ui_rgb(
     ctx: &egui::Context,
     output: &mut egui::FullOutput,
     w: u32,
@@ -3969,7 +3968,11 @@ pub(crate) fn raster_ui_test(
     for (id, deltas) in &output.textures_delta.set {
         for delta in deltas {
             let egui::ImageData::Color(image) = &delta.image;
-            let rgba: Vec<u8> = image.pixels.iter().flat_map(|c| c.to_array()).collect();
+            let rgba: Vec<u8> = image
+                .pixels
+                .iter()
+                .flat_map(|c| c.to_srgba_unmultiplied())
+                .collect();
             if let Some([x, y]) = delta.pos {
                 if let Some((size, data)) = textures.get_mut(id) {
                     for row in 0..image.size[1] {
@@ -4005,10 +4008,10 @@ pub(crate) fn raster_ui_test(
                         data.chunks_exact(4)
                             .flat_map(|p| {
                                 [
-                                    color[0],
-                                    color[1],
-                                    color[2],
-                                    ((p[3] as u16 * color[3] as u16) / 255) as u8,
+                                    ((p[0] as u16 * color[0] as u16) / 255) as u8,
+                                    ((p[1] as u16 * color[1] as u16) / 255) as u8,
+                                    ((p[2] as u16 * color[2] as u16) / 255) as u8,
+                                    p[3],
                                 ]
                             })
                             .collect()
@@ -4025,6 +4028,7 @@ pub(crate) fn raster_ui_test(
             }
         }
     }
+    output.textures_delta.clear();
     pixels
 }
 
@@ -4145,4 +4149,44 @@ mod transparent_video_tests {
         std::fs::remove_file(path).unwrap();
         std::fs::remove_dir(directory).unwrap();
     }
+}
+
+#[cfg(test)]
+pub(crate) fn raster_ui_test(
+    ctx: &egui::Context,
+    output: &mut egui::FullOutput,
+    w: u32,
+    h: u32,
+) -> Vec<u8> {
+    raster_ui_rgb(ctx, output, w, h)
+}
+
+#[cfg(test)]
+#[test]
+fn ui_raster_preserves_panel_image_colors() {
+    let ctx = egui::Context::default();
+    let texture = ctx.load_texture(
+        "panel",
+        egui::ColorImage::filled([2, 2], egui::Color32::from_rgb(90, 130, 220)),
+        egui::TextureOptions::LINEAR,
+    );
+    let mut output = ctx.run_ui(
+        egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(32., 32.))),
+            ..Default::default()
+        },
+        |ui| {
+            ui.painter().image(
+                texture.id(),
+                Rect::from_min_size(Pos2::ZERO, egui::vec2(32., 32.)),
+                Rect::from_min_max(Pos2::ZERO, Pos2::new(1., 1.)),
+                egui::Color32::WHITE,
+            );
+        },
+    );
+    let rgb = raster_ui_rgb(&ctx, &mut output, 32, 32);
+    assert_eq!(
+        &rgb[(16 * 32 + 16) * 3..(16 * 32 + 16) * 3 + 3],
+        &[90, 130, 220]
+    );
 }

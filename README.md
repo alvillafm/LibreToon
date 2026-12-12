@@ -19,7 +19,7 @@
   </a>
 </p>
 
-**LibreToon 1.0.2** is a free, open-source 2D animation application built from scratch in **Rust** for **Windows, macOS and Linux**. Draw with vectors or pixels, animate frame by frame, build reusable character rigs, and composite scenes with cameras, lights and effects in one workspace.
+**LibreToon 1.1.0 · Storyboard Edition** is a free, open-source 2D animation application built from scratch in **Rust** for **Windows, macOS and Linux**. Draw with vectors or pixels, animate frame by frame, build reusable character rigs, and composite scenes with cameras, lights and effects in one workspace.
 
 <p align="center"><img src="https://i.imgur.com/0qjDPEz.png" width="1050" alt="LibreToon interface"></p>
 
@@ -86,9 +86,10 @@ Plan shots, draw an animatic and animate from your sketches in the same project.
 ### Storyboard and animatic
 
 - **Independent sketch panels inside each scene**, with names, editable frame durations, blank-panel creation and cloning. Draw with the regular vector and raster tools.
-- **Scene headings and panel cards**, previews, selection, and drag reordering of scenes and panels within a scene. Scene names and order stay linked to **Manage Scenes**.
-- **Global animatic soundtrack** with audio import, waveform clips, positioning, trimming and track controls. Sound stays at its global animatic time when panels move.
-- **Play Animatic** previews the timed panels with sound; **Export Animatic** uses the existing video export settings and FFmpeg encoding.
+- **Proportional shot timeline**, preview thumbnails, draggable panel edges, zoom/fit, horizontal scrolling and edge autoscroll. Move panels between scenes and reorder scenes by dragging their headers. Subtle scene outlines have editable colors. Scene names and order stay linked to **Manage Scenes**.
+- **Multitrack animatic audio** with empty-track creation, audio import, waveform clips, dragging between tracks, edge trimming and track controls. **Record voice-over** directly from the default microphone, with an input meter and editable takes. Sound stays at its global animatic time when panels move.
+- **Export Storyboard PDF** creates an A4 storyboard with every panel, timing and annotations, including continuation pages for long notes. Edit notes directly beneath each panel in the timeline.
+- **Play Animatic** previews the timed panels with sound; **Export Animatic Video** uses the existing video export settings and FFmpeg encoding.
 - **Show storyboard draft** beside Onion Skin displays a translucent reference for the current animation scene and frame. Panel durations never extend the animation scene; panels outside its current duration simply remain beyond the playhead.
 - Normal animation rendering and export exclude storyboard artwork and its soundtrack. Save, recovery and native `.ltoon` files retain both workspaces.
 

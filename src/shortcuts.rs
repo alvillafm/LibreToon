@@ -44,6 +44,9 @@ pub enum Action {
     PlayAnimatic,
     AddStoryboardPanel,
     CloneStoryboardPanel,
+    AddStoryboardAudio,
+    RecordStoryboardVoice,
+    ExportStoryboardPdf,
 }
 // Append new entries: preferences from older versions keep their action indices.
 pub const ACTIONS: &[Action] = &[
@@ -88,6 +91,9 @@ pub const ACTIONS: &[Action] = &[
     Action::PlayAnimatic,
     Action::AddStoryboardPanel,
     Action::CloneStoryboardPanel,
+    Action::AddStoryboardAudio,
+    Action::RecordStoryboardVoice,
+    Action::ExportStoryboardPdf,
 ];
 impl Action {
     pub fn name(self) -> &'static str {
@@ -129,10 +135,13 @@ impl Action {
             Self::Storyboard => "Storyboard editor",
             Self::StoryboardDraft => "Show storyboard draft",
             Self::PropertyCurves => "Property Curves",
-            Self::ExportAnimatic => "Export Animatic",
+            Self::ExportAnimatic => "Export Animatic Video",
             Self::PlayAnimatic => "Play / Pause Animatic",
             Self::AddStoryboardPanel => "New storyboard panel",
             Self::CloneStoryboardPanel => "Clone storyboard panel",
+            Self::AddStoryboardAudio => "Add storyboard audio track",
+            Self::RecordStoryboardVoice => "Record / Stop storyboard voice-over",
+            Self::ExportStoryboardPdf => "Export Storyboard PDF",
         }
     }
     pub fn icon(self) -> Icon {
@@ -171,13 +180,16 @@ impl Action {
             Self::DeleteKey => Icon::KeyRemove,
             Self::FitCanvas => Icon::Fit,
             Self::ToggleSidebar => Icon::Settings,
-            Self::Storyboard => Icon::Film,
-            Self::StoryboardDraft => Icon::Reference,
+            Self::Storyboard => Icon::StoryboardDraft,
+            Self::StoryboardDraft => Icon::StoryboardDraft,
             Self::PropertyCurves => Icon::Tween,
             Self::ExportAnimatic => Icon::Export,
             Self::PlayAnimatic => Icon::Play,
             Self::AddStoryboardPanel => Icon::Plus,
             Self::CloneStoryboardPanel => Icon::Copy,
+            Self::AddStoryboardAudio => Icon::LayerAdd,
+            Self::RecordStoryboardVoice => Icon::Microphone,
+            Self::ExportStoryboardPdf => Icon::DocumentSettings,
         }
     }
 }
@@ -516,6 +528,9 @@ impl Editor {
                     self.depth.hide_blur = !self.depth.hide_blur;
                 }
             }
+            Action::ExportStoryboardPdf => self.export_storyboard_pdf(ctx),
+            Action::AddStoryboardAudio => self.add_storyboard_audio_track(),
+            Action::RecordStoryboardVoice => self.toggle_storyboard_recording(ctx),
             Action::PlayAnimatic => self.storyboard_play(),
             Action::AddStoryboardPanel => self.storyboard_add_panel(false),
             Action::CloneStoryboardPanel => self.storyboard_add_panel(true),

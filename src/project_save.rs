@@ -331,6 +331,7 @@ impl Editor {
         if self.project_save.busy() || self.hub.active.is_none() {
             return;
         }
+        self.finish_storyboard_recording();
         self.finish_raster_stroke();
         self.finish_pending_pen();
         let choose = save_as

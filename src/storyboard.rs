@@ -1,11 +1,8 @@
 //! Independent sketch panels. Normal animation and animatic exports never share layers.
-use crate::{
-    Document, Editor,
-    design::{Icon, button},
-    document::Layer,
-    shared::SharedVec,
-};
-use eframe::egui::{self, Pos2, Vec2};
+use crate::{Document, Editor, document::Layer, shared::SharedVec};
+use eframe::egui;
+#[cfg(test)]
+use eframe::egui::Pos2;
 use serde::{Deserialize, Serialize};
 #[derive(Clone, Serialize, Deserialize)]
 pub(crate) struct Panel {
@@ -13,6 +10,11 @@ pub(crate) struct Panel {
     pub scene: u64,
     pub name: String,
     pub duration: usize,
+    #[serde(default, skip_serializing_if = "empty_notes")]
+    pub notes: std::sync::Arc<str>,
+}
+fn empty_notes(value: &std::sync::Arc<str>) -> bool {
+    value.is_empty()
 }
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -22,6 +24,7 @@ pub(crate) struct Data {
     pub layers: SharedVec<Layer>,
     pub audio: SharedVec<crate::media::Track>,
     pub folders: SharedVec<crate::features::Folder>,
+    pub scene_colors: SharedVec<(u64, [u8; 3])>,
 }
 #[derive(Default)]
 pub(crate) struct State {
@@ -32,12 +35,22 @@ pub(crate) struct State {
     undo: Vec<Document>,
     redo: Vec<Document>,
     pub overlay: bool,
-    drag: Option<u64>,
-    cache: crate::paint::RenderCache,
+    pub(crate) drag: Option<u64>,
+    pub(crate) zoom: f32,
+    pub(crate) selected_scene: Option<u64>,
+    pub(crate) scroll: f32,
+    pub(crate) gesture: Option<crate::storyboard_timeline::Gesture>,
+    pub(crate) recording: Option<crate::voice_recording::Recorder>,
+    pub(crate) cache: crate::paint::RenderCache,
 }
 impl Data {
     pub fn valid(&self) -> bool {
-        !self.scene_names.is_empty()
+        self.scene_colors.len() <= 100
+            && self
+                .scene_colors
+                .iter()
+                .all(|(id, _)| self.scene_names.iter().any(|(i, _)| i == id))
+            && !self.scene_names.is_empty()
             && self.scene_names.len() <= 100
             && self
                 .scene_names
@@ -138,6 +151,7 @@ impl Editor {
                     scene: s.id,
                     name: "Panel A".into(),
                     duration: 24,
+                    notes: Default::default(),
                 })
                 .collect();
             let n = panels.len() * 24;
@@ -148,6 +162,7 @@ impl Editor {
                 layers: vec![layer].into(),
                 audio: Default::default(),
                 folders: Default::default(),
+                scene_colors: Default::default(),
                 scene_names: root
                     .extras
                     .scenes
@@ -156,10 +171,29 @@ impl Editor {
                     .collect(),
             })
         });
+        let mut data = data;
+        let mut visited = std::collections::HashSet::new();
+        for p in &mut data.panels {
+            if visited.insert(p.scene)
+                && p.notes.is_empty()
+                && let Some(note) = root.extras.storyboard_notes.get(&p.scene).or_else(|| {
+                    if root.extras.scenes.first().is_some_and(|s| s.id == p.scene) {
+                        root.extras.storyboard_notes.get(&0)
+                    } else {
+                        None
+                    }
+                })
+            {
+                p.notes = note.as_str().into();
+            }
+        }
         draft.layers = data.layers.clone();
         draft.extras.folders = data.folders.clone();
         draft.extras.media.tracks = data.audio.clone();
         draft.extras.storyboard = Some(data);
+        self.storyboard.gesture = None;
+        self.storyboard.drag = None;
+        self.storyboard.selected_scene = None;
         self.storyboard.tool = Some(self.tool);
         self.storyboard.frame = self.frame;
         self.storyboard.layer = self.layer;
@@ -207,6 +241,7 @@ impl Editor {
                         scene: *scene,
                         name: "Panel A".into(),
                         duration: 24,
+                        notes: Default::default(),
                     });
                     sources.push(None);
                 }
@@ -255,6 +290,12 @@ impl Editor {
         root.extras.active_scene = active
             .and_then(|id| root.extras.scenes.iter().position(|s| s.id == id))
             .unwrap_or(0);
+        for panel in &data.panels {
+            root.extras.storyboard_notes.remove(&panel.scene);
+        }
+        if !data.panels.is_empty() {
+            root.extras.storyboard_notes.remove(&0);
+        }
         root.extras.storyboard = Some(data);
         root.extras.media.assets = draft.extras.media.assets.clone();
         root.extras.symbols = draft.extras.symbols.clone();
@@ -268,6 +309,9 @@ impl Editor {
         }
         self.finish_pending_pen();
         self.finish_raster_stroke();
+        self.finish_storyboard_recording();
+        self.storyboard.gesture = None;
+        self.storyboard.drag = None;
         let root = self.project_document();
         let previous = self.storyboard.parent.take().unwrap();
         self.doc = root;
@@ -351,7 +395,7 @@ impl Editor {
             .unwrap_or_default();
         self.rebuild_storyboard_named(panels, sources, scene_names)
     }
-    fn rebuild_storyboard_named(
+    pub(crate) fn rebuild_storyboard_named(
         &mut self,
         panels: Vec<Panel>,
         sources: Vec<Option<usize>>,
@@ -418,488 +462,14 @@ impl Editor {
             layer.options.tweens = Default::default();
         }
         self.doc.extras.storyboard.as_mut().unwrap().panels = panels.into();
-        self.doc.extras.storyboard.as_mut().unwrap().scene_names = scene_names.into();
+        let data = self.doc.extras.storyboard.as_mut().unwrap();
+        data.scene_colors
+            .retain(|(id, _)| scene_names.iter().any(|(i, _)| i == id));
+        data.scene_names = scene_names.into();
         self.frame = self.frame.min(self.doc.layers[0].frames.len() - 1);
         self.canvas.clear_selection();
         self.recover();
         true
-    }
-    pub(crate) fn storyboard_ui(&mut self, ui: &mut egui::Ui) {
-        if !self.storyboard_active() {
-            self.animation.storyboard_open = false;
-            return;
-        }
-        self.storyboard.cache.begin_frame();
-        let data = self.doc.extras.storyboard.as_ref().unwrap().clone();
-        let total = data.duration();
-        let current = data.panel_at(self.frame).map_or(0, |p| p.0);
-        struct Heading {
-            id: u64,
-            name: String,
-        }
-        let scenes: Vec<_> = data
-            .scene_names
-            .iter()
-            .map(|(id, name)| Heading {
-                id: *id,
-                name: name.clone(),
-            })
-            .collect();
-        let mut scene_names = data.scene_names.to_vec();
-        let mut new_scene = false;
-        let mut rename_scene = None;
-        let mut delete_panel = None;
-        let mut edit = None;
-        let mut add = None;
-        let mut reorder = None;
-        let mut scene_move = None;
-        let mut selected = None;
-        egui::Panel::bottom("storyboard")
-            .default_size(380.)
-            .min_size(300.)
-            .max_size((ui.available_height()*0.65).max(300.))
-            .resizable(true)
-            .show(ui, |ui| {
-                ui.horizontal_wrapped(|ui| {
-                    if button(
-                        ui,
-                        Icon::Plus,
-                        "Scene",
-                        "Add a scene with a blank storyboard panel",
-                        false,
-                        scenes.len() < 100,
-                    )
-                    .clicked()
-                    {
-                        new_scene = true;
-                    }
-
-                    if button(
-                        ui,
-                        Icon::Film,
-                        "Return to animation",
-                        "Restore animation without sketch artwork",
-                        false,
-                        true,
-                    )
-                    .clicked()
-                    {
-                        self.exit_storyboard();
-                    }
-                    if button(
-                        ui,
-                        if self.playing {
-                            Icon::Pause
-                        } else {
-                            Icon::Play
-                        },
-                        if self.playing {
-                            "Pause Animatic"
-                        } else {
-                            "Play Animatic"
-                        },
-                        "Play sketches with global sound",
-                        self.playing,
-                        true,
-                    )
-                    .clicked()
-                    {
-                        self.animation.play_all = false;
-                        self.playing = !self.playing;
-                        self.tick = std::time::Instant::now();
-                    }
-                    if button(
-                        ui,
-                        Icon::Export,
-                        "Export Animatic",
-                        "Export storyboard sketches and soundtrack",
-                        false,
-                        true,
-                    )
-                    .clicked()
-                    {
-                        self.open_export(false);
-                    }
-                    if button(
-                        ui,
-                        Icon::Audio,
-                        "Import sound",
-                        "Add a sound clip to the animatic soundtrack",
-                        false,
-                        true,
-                    )
-                    .clicked()
-                    {
-                        self.import_media(ui.ctx());
-                    }
-                });
-                if !self.storyboard_active() {
-                    return;
-                }
-                ui.horizontal(|ui| {
-                    ui.label("Animatic frame");
-                    ui.add(
-                        egui::Slider::new(&mut self.frame, 0..=total.saturating_sub(1))
-                            .custom_formatter(|n, _| format!("{}", n as usize + 1)),
-                    );
-                    ui.label(format!(
-                        "{} frames · {:.2} s",
-                        total,
-                        total as f32 / self.doc.fps.max(1) as f32
-                    ));
-                });
-                egui::ScrollArea::horizontal()
-                    .id_salt("storyboard-strip")
-                    .show(ui, |ui| {
-                        ui.horizontal(|ui| {
-                            for (scene_index, scene) in scenes.iter().enumerate() {
-                                ui.vertical(|ui| {
-                                    ui.horizontal(|ui| {
-                                        let mut title = scene.name.clone();
-                                        if ui
-                                            .add(
-                                                egui::TextEdit::singleline(&mut title)
-                                                    .desired_width(140.)
-                                                    .char_limit(120),
-                                            )
-                                            .changed()
-                                        {
-                                            rename_scene = Some((scene.id, title));
-                                        }
-
-                                        let response = ui.add(
-                                            egui::Label::new(
-                                                egui::RichText::new(format!(
-                                                    "SCENE {} · {}",
-                                                    scene_index + 1,
-                                                    scene.name
-                                                ))
-                                                .strong(),
-                                            )
-                                            .sense(egui::Sense::drag()),
-                                        );
-                                        let response = response.on_hover_cursor(egui::CursorIcon::Grab).on_hover_text("Drag this scene title onto another scene to reorder");
-                                        if response.drag_started() {
-                                            self.storyboard.drag = Some(scene.id);
-                                        }
-                                        if ui
-                                            .input(|i| i.pointer.latest_pos())
-                                            .is_some_and(|p| response.rect.contains(p))
-                                            && ui.input(|i| i.pointer.any_released())
-                                            && let Some(id) = self.storyboard.drag.take()
-                                        {
-                                            scene_move = Some((id, scene.id));
-                                        }
-                                        if button(
-                                            ui,
-                                            Icon::Plus,
-                                            "Panel",
-                                            "New blank sketch panel",
-                                            false,
-                                            true,
-                                        )
-                                        .clicked()
-                                        {
-                                            add = Some((scene.id, None));
-                                        }
-                                    });
-                                    ui.horizontal(|ui| {
-                                        let mut start = 0;
-                                        for (i, panel) in data.panels.iter().enumerate() {
-                                            let f = start;
-                                            start += panel.duration;
-                                            if panel.scene != scene.id {
-                                                continue;
-                                            }
-                                            ui.push_id(panel.id, |ui| {
-                                                egui::Frame::group(ui.style())
-                                                    .stroke(egui::Stroke::new(
-                                                        if i == current { 2. } else { 1. },
-                                                        if i == current {
-                                                            crate::themes::accent()
-                                                        } else {
-                                                            crate::themes::muted()
-                                                        },
-                                                    ))
-                                                    .show(ui, |ui| {
-                                                        ui.vertical(|ui| {
-                                                        ui.set_width(180.);
-                                                        let response = ui.add(
-                                                            egui::Label::new(
-                                                                egui::RichText::new(&panel.name)
-                                                                    .strong(),
-                                                            )
-                                                            .sense(egui::Sense::click_and_drag()),
-                                                        );
-                                                        let response = response.on_hover_cursor(egui::CursorIcon::Grab).on_hover_text("Drag this panel title onto another panel to reorder");
-                                                        if self.storyboard.drag.is_some() && ui.input(|i|i.pointer.latest_pos()).is_some_and(|p|response.rect.contains(p)) {
-                                                            ui.painter().hline(response.rect.x_range(),response.rect.bottom()+2.,egui::Stroke::new(2.,crate::themes::accent()));
-                                                        }
-                                                        if response.drag_started() {
-                                                            self.storyboard.drag = Some(panel.id);
-                                                        }
-                                                        if response.clicked() {
-                                                            selected = Some(f);
-                                                        }
-                                                        if ui
-                                                            .input(|i| i.pointer.latest_pos())
-                                                            .is_some_and(|p| {
-                                                                response.rect.contains(p)
-                                                            })
-                                                            && ui
-                                                                .input(|i| i.pointer.any_released())
-                                                            && let Some(id) =
-                                                                self.storyboard.drag.take()
-                                                        {
-                                                            reorder = Some((id, panel.id));
-                                                        }
-                                                        let (preview, hit) = ui
-                                                            .allocate_exact_size(
-                                                                Vec2::new(176., 99.),
-                                                                egui::Sense::click(),
-                                                            );
-                                                        ui.painter().rect_filled(
-                                                            preview,
-                                                            3.,
-                                                            egui::Color32::WHITE,
-                                                        );
-                                                        let view = crate::canvas::View {
-                                                            center: preview.center(),
-                                                            stage_center: Pos2::new(
-                                                                self.doc.width as f32 / 2.,
-                                                                self.doc.height as f32 / 2.,
-                                                            ),
-                                                            scale: (preview.width()
-                                                                / self.doc.width as f32)
-                                                                .min(
-                                                                    preview.height()
-                                                                        / self.doc.height as f32,
-                                                                ),
-                                                            angle: 0.,
-                                                        };
-                                                        let painter =
-                                                            ui.painter().with_clip_rect(preview);
-                                                        if ui.is_rect_visible(preview) {
-                                                            let layers=self.doc.layers.clone();
-                                                            for layer in &layers {
-                                                                if !layer.visible {continue;}
-                                                                if let Some(marks) =
-                                                                    layer.frames.get(f)
-                                                                {
-                                                                    for mark in
-                                                                        marks.iter().take(500)
-                                                                    {
-                                                                        if mark.style.media_image.is_some() {
-                                                                            self.paint_media_image(&painter,view,mark);
-                                                                            continue;
-                                                                        }
-                                                                        crate::paint::draw(
-                                                                            &painter,
-                                                                            mark,
-                                                                            view,
-                                                                            false,
-                                                                            false,
-                                                                            Some(
-                                                                                &mut self
-                                                                                    .storyboard
-                                                                                    .cache,
-                                                                            ),
-                                                                        );
-                                                                    }
-                                                                }
-                                                            }
-                                                        }
-                                                        if hit.clicked() {
-                                                            selected = Some(f);
-                                                        }
-                                                        let mut name = panel.name.clone();
-                                                        let mut duration = panel.duration;
-                                                        ui.add(egui::TextEdit::singleline(&mut name).desired_width(176.).char_limit(120));
-                                                        ui.horizontal(|ui| {
-                                                            if button(
-                                                                ui,
-                                                                Icon::Trash,
-                                                                "",
-                                                                "Delete this panel",
-                                                                false,
-                                                                data.panels.len() > 1,
-                                                            )
-                                                            .clicked()
-                                                            {
-                                                                delete_panel = Some(i);
-                                                            }
-                                                            ui.label("Frames");
-                                                            ui.add(
-                                                                egui::DragValue::new(&mut duration)
-                                                                    .range(1..=10000),
-                                                            );
-                                                            if button(
-                                                                ui,
-                                                                Icon::Copy,
-                                                                "",
-                                                                "Clone this panel",
-                                                                false,
-                                                                true,
-                                                            )
-                                                            .clicked()
-                                                            {
-                                                                add = Some((scene.id, Some(i)));
-                                                            }
-                                                        });
-                                                        if name != panel.name
-                                                            || duration != panel.duration
-                                                        {
-                                                            edit = Some((i, name, duration));
-                                                        }
-                                                        });
-                                                    });
-                                            });
-                                        }
-                                    });
-                                });
-                            }
-                        });
-                    });
-                ui.separator();
-                ui.label("GLOBAL SOUNDTRACK · drag clips to move; drag their edges to trim");
-                egui::ScrollArea::both()
-                    .max_height(90.)
-                    .id_salt("animatic-sound")
-                    .show(ui, |ui| {
-                        let width = (total as f32 * 8. + 170.).max(ui.available_width());
-                        let (ruler,response)=ui.allocate_exact_size(Vec2::new(width,18.),egui::Sense::click_and_drag());
-                        let clip=ui.clip_rect();
-                        let first=((clip.left()-ruler.left()-170.)/8.).max(0.) as usize;
-                        let last=(((clip.right()-ruler.left()-170.)/8.).max(0.) as usize+1).min(total);
-                        for f in (first..last).filter(|f| f%self.doc.fps.max(1) as usize==0) {
-                            let x=ruler.left()+170.+f as f32*8.;
-                            ui.painter().text(Pos2::new(x,ruler.top()),egui::Align2::LEFT_TOP,format!("{}",f+1),egui::FontId::proportional(10.),crate::themes::muted());
-                        }
-                        if (response.clicked() || response.dragged()) && let Some(p)=response.interact_pointer_pos() {
-                            self.frame=(((p.x-ruler.left()-170.)/8.).max(0.) as usize).min(total-1);
-                        }
-                        if self.doc.extras.media.tracks.is_empty(){ui.small("Import sound to add a waveform track.");}
-                        for t in 0..self.doc.extras.media.tracks.len() {
-                            if t>=self.doc.extras.media.tracks.len(){break;}
-                            let (row, _) =
-                                ui.allocate_exact_size(Vec2::new(width, 42.), egui::Sense::hover());
-                            self.media_track_ui(ui, t, row, 170., 8., total, |_| {
-                                Some((t, row.top()))
-                            });
-                            ui.painter().vline(row.left()+170.+self.frame as f32*8.,row.y_range(),egui::Stroke::new(1.,crate::themes::accent()));
-                        }
-                    });
-            });
-        if !self.storyboard_active() {
-            return;
-        }
-        if let Some(f) = selected {
-            self.frame = f;
-            self.canvas.clear_selection();
-        }
-        let mut panels = data.panels.to_vec();
-        let mut sources: Vec<_> = (0..panels.len()).map(Some).collect();
-        let mut changed = false;
-        if let Some((i, name, duration)) = edit {
-            panels[i].name = name;
-            panels[i].duration = duration;
-            changed = true;
-        }
-        if let Some((scene, source)) = add {
-            let at = source.map_or_else(
-                || {
-                    panels
-                        .iter()
-                        .rposition(|p| p.scene == scene)
-                        .map_or(panels.len(), |i| i + 1)
-                },
-                |i| i + 1,
-            );
-            panels.insert(
-                at,
-                Panel {
-                    id: crate::features::id(),
-                    scene,
-                    name: format!(
-                        "Panel {}",
-                        panels.iter().filter(|p| p.scene == scene).count() + 1
-                    ),
-                    duration: source.map_or(24, |i| panels[i].duration),
-                },
-            );
-            sources.insert(at, source);
-            changed = true;
-        }
-        if let Some((from, to)) = reorder
-            && let (Some(a), Some(b)) = (
-                panels.iter().position(|p| p.id == from),
-                panels.iter().position(|p| p.id == to),
-            )
-            && a != b
-            && panels[a].scene == panels[b].scene
-        {
-            let p = panels.remove(a);
-            let s = sources.remove(a);
-            panels.insert(b, p);
-            sources.insert(b, s);
-            changed = true;
-        }
-        if let Some((from, to)) = scene_move
-            && let (Some(a), Some(b)) = (
-                scenes.iter().position(|s| s.id == from),
-                scenes.iter().position(|s| s.id == to),
-            )
-            && a != b
-        {
-            let mut order: Vec<_> = scenes.iter().map(|s| s.id).collect();
-            let id = order.remove(a);
-            order.insert(b, id);
-            let mut zipped: Vec<_> = panels.into_iter().zip(sources).collect();
-            zipped.sort_by_key(|(p, _)| {
-                order
-                    .iter()
-                    .position(|id| *id == p.scene)
-                    .unwrap_or(usize::MAX)
-            });
-            (panels, sources) = zipped.into_iter().unzip();
-            changed = true;
-            scene_names = order
-                .iter()
-                .filter_map(|id| data.scene_names.iter().find(|(i, _)| i == id).cloned())
-                .collect();
-        }
-        if let Some((id, name)) = rename_scene
-            && let Some((_, title)) = scene_names.iter_mut().find(|(i, _)| *i == id)
-        {
-            *title = name;
-            changed = true;
-        }
-        if new_scene {
-            let id = crate::features::id();
-            scene_names.push((id, format!("Scene {}", scene_names.len() + 1)));
-            panels.push(Panel {
-                id: crate::features::id(),
-                scene: id,
-                name: "Panel A".into(),
-                duration: 24,
-            });
-            sources.push(None);
-            changed = true;
-        }
-        if let Some(i) = delete_panel
-            && panels.len() > 1
-        {
-            panels.remove(i);
-            sources.remove(i);
-            changed = true;
-        }
-        if changed {
-            self.rebuild_storyboard_named(panels, sources, scene_names);
-        }
-
-        if ui.input(|i| i.pointer.any_released()) {
-            self.storyboard.drag = None;
-        }
     }
 }
 
@@ -918,13 +488,16 @@ impl Editor {
         } else {
             "New panel".into()
         };
+        if !duplicate {
+            panel.notes = Default::default();
+        }
         panels.insert(at + 1, panel);
         let mut sources: Vec<_> = (0..data.panels.len()).map(Some).collect();
         sources.insert(at + 1, duplicate.then_some(at));
         self.rebuild_storyboard_named(panels, sources, data.scene_names.to_vec());
     }
     pub(crate) fn storyboard_play(&mut self) {
-        if self.storyboard_active() {
+        if self.storyboard_active() && self.storyboard.recording.is_none() {
             self.animation.play_all = false;
             self.playing = !self.playing;
             self.tick = std::time::Instant::now();
@@ -953,6 +526,96 @@ mod tests {
                 ..Default::default()
             },
         )
+    }
+    #[test]
+    fn legacy_unscened_note_is_restored_to_the_first_panel() {
+        let mut e = editor();
+        e.doc
+            .extras
+            .storyboard_notes
+            .insert(0, "Old single-scene note".into());
+        e.enter_storyboard();
+        assert_eq!(
+            &*e.doc.extras.storyboard.as_ref().unwrap().panels[0].notes,
+            "Old single-scene note"
+        );
+    }
+    #[test]
+    fn legacy_annotations_migrate_and_clearing_does_not_restore_them() {
+        let mut e = editor();
+        let scene = crate::animation::scene_from(&e.doc, 42, "Opening".into());
+        e.doc.extras.scenes.push(scene);
+        e.doc
+            .extras
+            .storyboard_notes
+            .insert(42, "Legacy dialogue".into());
+        e.enter_storyboard();
+        assert_eq!(
+            &*e.doc.extras.storyboard.as_ref().unwrap().panels[0].notes,
+            "Legacy dialogue"
+        );
+        e.doc.extras.storyboard.as_mut().unwrap().panels[0].notes = "".into();
+        e.exit_storyboard();
+        e.enter_storyboard();
+        assert!(
+            e.doc.extras.storyboard.as_ref().unwrap().panels[0]
+                .notes
+                .is_empty()
+        );
+    }
+    #[test]
+    fn panel_annotations_survive_cloning_and_native_save() {
+        let mut e = editor();
+        e.enter_storyboard();
+        e.doc.extras.storyboard.as_mut().unwrap().panels[0].notes = "¡Acción! カメラ".into();
+        e.storyboard_add_panel(true);
+        assert_eq!(
+            &*e.doc.extras.storyboard.as_ref().unwrap().panels[1].notes,
+            "¡Acción! カメラ"
+        );
+        e.doc.extras.storyboard.as_mut().unwrap().panels[1].notes = "Independent note".into();
+        let doc = crate::native_project::decode_if_native(
+            &crate::native_project::encode(&e.project_document()).unwrap(),
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(
+            &*doc.extras.storyboard.as_ref().unwrap().panels[0].notes,
+            "¡Acción! カメラ"
+        );
+        e.storyboard_add_panel(false);
+        assert!(
+            e.doc.extras.storyboard.as_ref().unwrap().panels[1]
+                .notes
+                .is_empty()
+        );
+    }
+    #[test]
+    fn scene_outline_colors_and_empty_audio_lanes_survive_native_save() {
+        let mut e = editor();
+        e.enter_storyboard();
+        let scene = e.doc.extras.storyboard.as_ref().unwrap().scene_names[0].0;
+        e.doc
+            .extras
+            .storyboard
+            .as_mut()
+            .unwrap()
+            .scene_colors
+            .push((scene, [140, 200, 120]));
+        e.doc
+            .extras
+            .media
+            .tracks
+            .push(crate::media::empty_audio_track("Dialogue".into()));
+        let saved = crate::native_project::decode_if_native(
+            &crate::native_project::encode(&e.project_document()).unwrap(),
+        )
+        .unwrap()
+        .unwrap();
+        saved.validate().unwrap();
+        let board = saved.extras.storyboard.unwrap();
+        assert_eq!(board.scene_colors[0].1, [140, 200, 120]);
+        assert_eq!(board.audio.len(), 1);
     }
     #[test]
     fn sketches_do_not_change_animation_and_save_correctly_while_editing() {
@@ -1199,6 +862,8 @@ mod tests {
                     })],
                 );
                 e.recover();
+                e.doc.extras.storyboard.as_mut().unwrap().panels[0].notes =
+                    "Action: the character looks up.\nDialogue: Hello!".into();
                 e.storyboard_add_panel(true);
                 let asset =
                     crate::media::imported_audio(crate::media::test_wav(), "Dialogue.wav".into())
@@ -1211,6 +876,7 @@ mod tests {
                 .unwrap();
                 e.doc.extras.media.assets.push(asset);
                 e.doc.extras.media.tracks.push(track);
+                e.add_storyboard_audio_track();
             },
         );
     }

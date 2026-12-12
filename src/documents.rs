@@ -778,6 +778,7 @@ impl Editor {
             });
         self.drawing.scroll_to_tab = false;
         if home {
+            self.finish_storyboard_recording();
             self.loader.cancel_restore();
             self.finish_pending_pen();
             if self.hub.active.is_some() {

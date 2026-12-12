@@ -136,6 +136,7 @@ def mac(dest):
             "CFBundleVersion": os.environ.get("GITHUB_RUN_NUMBER", "1"),
             "CFBundleIconFile": "LibreToon.icns", "NSHighResolutionCapable": True,
             "LSMinimumSystemVersion": "14.0",
+            "NSMicrophoneUsageDescription": "Record voice-over clips in the Storyboard animatic.",
         }, f)
     # Ad-hoc only. This is not Developer ID signing or Apple notarization.
     run(["codesign", "--force", "--sign", "-", "--identifier", "org.libretoon.app", app])

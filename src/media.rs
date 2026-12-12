@@ -132,7 +132,26 @@ pub(crate) struct Track {
     locked: bool,
 }
 
+pub(crate) fn empty_audio_track(name: String) -> Track {
+    Track {
+        id: id(),
+        name,
+        kind: Kind::Audio,
+        clips: Default::default(),
+        slot: 0,
+        depth: Default::default(),
+        hidden: false,
+        locked: false,
+    }
+}
 impl Track {
+    pub(crate) fn timeline_end(&self) -> usize {
+        self.clips
+            .iter()
+            .map(|c| c.start.saturating_add(c.length))
+            .max()
+            .unwrap_or(0)
+    }
     pub(crate) fn asset_ids(&self) -> impl Iterator<Item = u64> + '_ {
         self.clips.iter().map(|clip| clip.asset)
     }
@@ -190,6 +209,7 @@ impl MediaLibrary {
 #[derive(Default)]
 pub struct MediaEditor {
     audio_destination: Option<(u64, usize)>,
+    storyboard_import: Option<(PathBuf, usize)>,
     importing: Option<(
         PathBuf,
         std::sync::mpsc::Receiver<Vec<Result<Asset, String>>>,
@@ -561,6 +581,9 @@ impl Editor {
             let ffmpeg = crate::exporter::ffmpeg_path(&self.studio.prefs.ffmpeg);
             let ctx = ctx.clone();
             let (send, receive) = std::sync::mpsc::channel();
+            self.media.storyboard_import = self
+                .storyboard_active()
+                .then(|| (self.recovery.clone(), self.frame));
             self.media.importing = Some((self.recovery.clone(), receive));
             std::thread::spawn(move || {
                 let results = files
@@ -1508,6 +1531,11 @@ impl Editor {
                 })
         {
             self.media.importing = None;
+            let placement = self
+                .media
+                .storyboard_import
+                .take()
+                .filter(|(owner, _)| *owner == self.recovery && self.storyboard_active());
             if document == self.recovery && !self.hub.home {
                 let mut added = false;
                 for asset in result {
@@ -1517,6 +1545,24 @@ impl Editor {
                                 self.checkpoint();
                             }
                             added = true;
+                            if let Some((_, frame)) = &placement
+                                && asset.kind == Kind::Audio
+                                && let Some(track) = imported_sound_track(
+                                    asset.name.clone(),
+                                    vec![(&asset, *frame, 0, 10000 - frame)],
+                                    self.doc.fps,
+                                )
+                            {
+                                if let Some(empty) =
+                                    self.doc.extras.media.tracks.iter_mut().find(|t| {
+                                        t.kind == Kind::Audio && !t.locked && t.clips.is_empty()
+                                    })
+                                {
+                                    empty.clips = track.clips;
+                                } else {
+                                    self.doc.extras.media.tracks.push(track);
+                                }
+                            }
                             self.doc.extras.media.assets.push(asset);
                         }
                         Ok(_) => self.status = "Media library exceeds 256 MiB".into(),
@@ -1799,7 +1845,11 @@ impl Editor {
                 row.min + Vec2::new(width + clip.start as f32 * cell, 1.),
                 Vec2::new(clip.length as f32 * cell, 22.),
             );
-            if !ui.is_rect_visible(rect) {
+            let clip_id = ui.scope_id().with((track.id, c));
+            let dragging = ui
+                .data(|d| d.get_temp::<(i8, f32)>(clip_id.with("clip-edge")))
+                .is_some();
+            if !ui.is_rect_visible(rect) && !dragging {
                 continue;
             }
             let Some(asset) = self
@@ -1823,11 +1873,7 @@ impl Editor {
                 asset.peaks.clone()
             };
 
-            let response = ui.interact(
-                rect,
-                ui.scope_id().with((track.id, c)),
-                Sense::click_and_drag(),
-            );
+            let response = ui.interact(rect, clip_id, Sense::click_and_drag());
             let grab = response.id.with("clip-edge");
             if response.clicked()
                 && let Some(pos) = response.interact_pointer_pos()
@@ -1858,7 +1904,7 @@ impl Editor {
                 } else {
                     0
                 };
-                ui.data_mut(|data| data.insert_temp(grab, (edge, origin.x)));
+                ui.data_mut(|data| data.insert_temp(grab, (edge, origin.x - row.left())));
             }
             let mut preview = clip.clone();
             let mut preview_y = row.top();
@@ -1866,7 +1912,7 @@ impl Editor {
             if let Some((edge, origin)) = ui.data(|data| data.get_temp::<(i8, f32)>(grab))
                 && let Some(pos) = response.interact_pointer_pos()
             {
-                let delta = ((pos.x - origin) / cell).round() as isize;
+                let delta = ((pos.x - row.left() - origin) / cell).round() as isize;
                 if edge < 0 {
                     let delta = delta.clamp(
                         -(clip.start.min(clip.offset) as isize),
@@ -1919,11 +1965,9 @@ impl Editor {
                             self.doc.extras.media.tracks[destination]
                                 .clips
                                 .push(preview.clone());
-                            self.doc
-                                .extras
-                                .media
-                                .tracks
-                                .retain(|track| !track.clips.is_empty());
+                            self.doc.extras.media.tracks.retain(|track| {
+                                track.kind == Kind::Audio || !track.clips.is_empty()
+                            });
                         }
                         self.recover();
                     } else {
@@ -1939,6 +1983,30 @@ impl Editor {
                 ),
                 Vec2::new(preview.length as f32 * cell, 22.),
             );
+            if dragging {
+                let painter = ui.painter().clone().with_layer_id(egui::LayerId::new(
+                    egui::Order::Foreground,
+                    clip_id.with("audio-drag-preview"),
+                ));
+                painter.rect_filled(
+                    display,
+                    3.,
+                    Color32::from_rgba_unmultiplied(90, 160, 230, 60),
+                );
+                painter.rect_stroke(
+                    display,
+                    3.,
+                    egui::Stroke::new(
+                        2.,
+                        if valid_preview {
+                            Color32::LIGHT_GREEN
+                        } else {
+                            Color32::LIGHT_RED
+                        },
+                    ),
+                    egui::StrokeKind::Inside,
+                );
+            }
             ui.painter().rect_filled(
                 display,
                 3.,
@@ -2107,13 +2175,14 @@ impl Editor {
         if track.locked || clip >= track.clips.len() {
             return;
         }
+        let keep_empty = self.storyboard_active();
         self.checkpoint();
         self.doc.extras.media.tracks[index].clips.remove(clip);
         self.doc
             .extras
             .media
             .tracks
-            .retain(|track| !track.clips.is_empty());
+            .retain(|track| keep_empty || !track.clips.is_empty());
         self.restart_media_audio();
         self.recover();
     }
@@ -3191,6 +3260,102 @@ mod tests {
     use super::*;
 
     #[test]
+    fn storyboard_import_places_sound_in_empty_lane_at_import_playhead() {
+        let ctx = egui::Context::default();
+        let mut e = Editor::new(&eframe::CreationContext::_new_kittest(ctx.clone()));
+        e.doc = crate::fresh_document();
+        e.studio.prefs.saving.enabled = false;
+        e.hub.home = false;
+        e.enter_storyboard();
+        e.doc
+            .extras
+            .media
+            .tracks
+            .push(empty_audio_track("Dialogue".into()));
+        let (send, receive) = std::sync::mpsc::channel();
+        e.media.importing = Some((e.recovery.clone(), receive));
+        e.media.storyboard_import = Some((e.recovery.clone(), 6));
+        send.send(vec![Ok(
+            imported_audio(test_wav(), "Take.wav".into()).unwrap()
+        )])
+        .unwrap();
+        e.media_dialog(&ctx);
+        assert_eq!(e.doc.extras.media.tracks.len(), 1);
+        assert_eq!(e.doc.extras.media.tracks[0].clips[0].start, 6);
+        assert_eq!(e.doc.extras.media.tracks[0].timeline_end(), 30);
+        assert_eq!(e.doc.layers[0].frames.len(), 24);
+        e.project_document().validate().unwrap();
+        e.history(false);
+        assert!(e.doc.extras.media.tracks[0].clips.is_empty());
+    }
+    #[test]
+    fn storyboard_audio_drag_moves_between_lanes_and_undo_keeps_empty_lanes() {
+        let ctx = egui::Context::default();
+        let mut e = Editor::new(&eframe::CreationContext::_new_kittest(ctx.clone()));
+        e.doc = crate::fresh_document();
+        e.studio.prefs.saving.enabled = false;
+        e.enter_storyboard();
+        let asset = imported_audio(test_wav(), "Take.wav".into()).unwrap();
+        let track = imported_sound_track("A1".into(), vec![(&asset, 0, 0, 12)], 24).unwrap();
+        e.doc.extras.media.assets.push(asset);
+        e.doc.extras.media.tracks.push(track);
+        e.doc
+            .extras
+            .media
+            .tracks
+            .push(empty_audio_track("A2".into()));
+        let rows = [
+            Rect::from_min_size(Pos2::new(10., 50.), Vec2::new(800., 42.)),
+            Rect::from_min_size(Pos2::new(10., 100.), Vec2::new(800., 42.)),
+        ];
+        let render = |e: &mut Editor, events| {
+            let mut out = ctx.run_ui(
+                egui::RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(900., 500.))),
+                    events,
+                    ..Default::default()
+                },
+                |ui| {
+                    for (t, row) in rows.iter().copied().enumerate() {
+                        e.media_track_ui(ui, t, row, 150., 10., 24, |p| {
+                            rows.iter()
+                                .enumerate()
+                                .find(|(_, r)| r.contains(p))
+                                .map(|(i, r)| (i, r.top()))
+                        });
+                    }
+                },
+            );
+            out.textures_delta.clear();
+        };
+        let from = Pos2::new(220., 70.);
+        let to = Pos2::new(250., 120.);
+        let button = |pos, pressed| egui::Event::PointerButton {
+            pos,
+            pressed,
+            button: egui::PointerButton::Primary,
+            modifiers: Default::default(),
+        };
+        render(&mut e, vec![]);
+        render(
+            &mut e,
+            vec![egui::Event::PointerMoved(from), button(from, true)],
+        );
+        render(
+            &mut e,
+            vec![egui::Event::PointerMoved(Pos2::new(225., 70.))],
+        );
+        render(&mut e, vec![egui::Event::PointerMoved(to)]);
+        render(&mut e, vec![button(to, false)]);
+        assert_eq!(e.doc.extras.media.tracks.len(), 2);
+        assert!(e.doc.extras.media.tracks[0].clips.is_empty());
+        assert_eq!(e.doc.extras.media.tracks[1].clips[0].start, 3);
+        e.project_document().validate().unwrap();
+        e.history(false);
+        assert_eq!(e.doc.extras.media.tracks[0].clips.len(), 1);
+        assert!(e.doc.extras.media.tracks[1].clips.is_empty());
+    }
+    #[test]
     fn storyboard_audio_stays_global_and_does_not_extend_panels() {
         let mut e = crate::Editor::new(&eframe::CreationContext::_new_kittest(
             egui::Context::default(),
@@ -3906,4 +4071,7 @@ mod view_snap_regressions {
         tick(&mut e, vec![press(b, false)]);
         assert!((e.doc.extras.media.tracks[0].clips[0].transform.offset[0] - 20.).abs() < 0.01);
     }
+}
+pub(crate) fn audio_asset_frames(asset: &Asset, fps: u32) -> usize {
+    (asset.seconds * fps as f64).ceil().clamp(1., 10000.) as usize
 }
