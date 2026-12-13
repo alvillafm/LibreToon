@@ -28,11 +28,20 @@ def install(prefix=Path("/usr/local/clamav")):
     # Official installations may put the updater in sbin.
     if not (prefix / "bin/freshclam").is_file():
         tools[1] = (prefix / "sbin", "freshclam")
+    # Even --version parses freshclam.conf. The official package intentionally
+    # ships no active configuration; never depend on Homebrew/global settings.
+    database = directory / "version-check-database"
+    database.mkdir(exist_ok=True)
+    config = directory / "freshclam-version.conf"
+    config.write_text(f'DatabaseDirectory "{database}"\nDatabaseMirror database.clamav.net\nForeground yes\n', encoding="utf-8")
     for folder, name in tools:
         binary = folder / name
         if not binary.is_file():
             raise RuntimeError(f"ClamAV installation did not provide {binary}")
-        subprocess.run([str(binary), "--version"], check=True, timeout=30)
+        arguments = [str(binary)]
+        if name == "freshclam":
+            arguments.append(f"--config-file={config}")
+        subprocess.run([*arguments, "--version"], check=True, timeout=30)
     with open(os.environ["GITHUB_PATH"], "a", encoding="utf-8") as output:
         output.write(f"{prefix / 'bin'}\n{prefix / 'sbin'}\n")
     print(f"Installed checksum-verified official ClamAV {VERSION} (Intel + Apple Silicon)", flush=True)

@@ -72,6 +72,30 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(run.call_args_list[-1].args[0][0], str(self.prefix / "sbin/freshclam"))
 
     @patch.object(installer.native, "download")
+    def test_updater_version_has_explicit_existing_configuration(self, download):
+        def run(arguments, **kwargs):
+            if arguments[0].endswith("freshclam"):
+                config_arg = next((a for a in arguments if a.startswith("--config-file=")), None)
+                self.assertIsNotNone(config_arg, "freshclam --version needs a configuration")
+                config = Path(config_arg.split("=", 1)[1])
+                self.assertTrue(config.is_file())
+                self.assertIn("DatabaseMirror database.clamav.net", config.read_text())
+                self.assertTrue((config.parent / "version-check-database").is_dir())
+                self.assertIn("--version", arguments)
+                self.assertNotIn("--stdout", arguments)
+            return subprocess.CompletedProcess(arguments, 0)
+        with patch.object(installer.subprocess, "run", side_effect=run):
+            self.run_install()
+
+    @patch.object(installer.subprocess, "run")
+    @patch.object(installer.native, "download")
+    def test_failed_version_check_does_not_publish_tool_paths(self, download, run):
+        run.side_effect = [subprocess.CompletedProcess([], 0), subprocess.CompletedProcess([], 0), subprocess.CalledProcessError(2, "freshclam")]
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.run_install()
+        self.assertFalse(self.path_file.exists())
+
+    @patch.object(installer.native, "download")
     def test_non_macos_host_does_not_download_or_install(self, download):
         with patch.object(installer.sys, "platform", "win32"):
             with self.assertRaisesRegex(RuntimeError, "requires macOS"):
