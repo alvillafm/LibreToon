@@ -623,6 +623,15 @@ impl Editor {
         }
         self.persist_documents();
     }
+    pub(crate) fn request_close_project(&mut self) {
+        if let Some(i) = self.hub.active {
+            if self.hub.tabs[i].record.dirty {
+                self.hub.closing = Some(i);
+            } else {
+                self.close_document(i);
+            }
+        }
+    }
     fn close_document(&mut self, i: usize) {
         if i >= self.hub.tabs.len() || self.project_save.busy() {
             return;

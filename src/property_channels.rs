@@ -244,7 +244,7 @@ impl Editor {
         let mut object = object;
         let mut changed = false;
         let mut key_current = false;
-        egui::Window::new("Property curves")
+        egui::Window::new(crate::i18n::tr("Property curves"))
             .open(&mut open)
             .default_size([560., 420.])
             .show(ctx, |ui| {

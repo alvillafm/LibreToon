@@ -34,6 +34,8 @@ pub enum Asset {
 #[derive(Default)]
 pub struct LibraryState {
     pub selected: Option<Asset>,
+    pub(crate) query: String,
+    pub(crate) kind_filter: usize,
     pub(crate) drag: Option<Asset>,
     rename: Option<(Asset, String)>,
     focus: bool,
@@ -126,6 +128,64 @@ fn rows(e: &Editor, parent: Option<u64>, depth: usize, out: &mut Vec<(Asset, usi
             .position(|item| item == asset)
             .unwrap_or(usize::MAX)
     });
+}
+/// Search is flat so collapsed ancestors cannot hide matches. No usage scan on each keystroke.
+pub(crate) fn filtered_rows(e: &Editor, query: &str, kind: usize) -> Vec<(Asset, usize)> {
+    let lower = query.to_lowercase();
+    let words = lower.split_whitespace().collect::<Vec<_>>();
+    let matches = |name: &str| {
+        let name = name.to_lowercase();
+        words.iter().all(|w| name.contains(w))
+    };
+    let mut out = Vec::new();
+    if kind == 0 {
+        out.extend(
+            e.doc
+                .extras
+                .library
+                .folders
+                .iter()
+                .filter(|f| matches(&f.name))
+                .map(|f| (Asset::Folder(f.id), 0)),
+        );
+    }
+    if kind <= 1 {
+        let clips = e
+            .doc
+            .extras
+            .animation_clips
+            .iter()
+            .map(|c| c.symbol)
+            .collect::<HashSet<_>>();
+        out.extend(
+            e.doc
+                .extras
+                .symbols
+                .iter()
+                .filter(|s| !clips.contains(&s.id) && matches(&s.name))
+                .map(|s| (Asset::Symbol(s.id), 0)),
+        );
+    }
+    out.extend(
+        e.doc
+            .extras
+            .media
+            .assets
+            .iter()
+            .filter(|a| {
+                !a.raster_tile
+                    && matches(&a.name)
+                    && (kind == 0
+                        || match kind {
+                            2 => a.kind_label() == "Images",
+                            3 => a.kind_label() == "Video",
+                            4 => a.kind_label() == "Audio",
+                            _ => false,
+                        })
+            })
+            .map(|a| (Asset::Media(a.id), 0)),
+    );
+    out
 }
 impl Editor {
     pub fn reorder_library_folder(&mut self, id: u64, target: u64, before: bool) {
@@ -378,6 +438,35 @@ impl Editor {
         let library_rect = ui.available_rect_before_wrap();
         ui.heading(tr("Biblioteca"));
         self.media_library_ui(ui);
+        ui.horizontal(|ui| {
+            ui.add(
+                egui::TextEdit::singleline(&mut self.assets.query)
+                    .hint_text(tr("Search library…"))
+                    .desired_width((ui.available_width() - 40.).max(60.)),
+            );
+            if design::button(
+                ui,
+                Icon::Close,
+                "",
+                "Clear filters",
+                false,
+                !self.assets.query.is_empty() || self.assets.kind_filter != 0,
+            )
+            .clicked()
+            {
+                self.assets.query.clear();
+                self.assets.kind_filter = 0;
+            }
+        });
+        const TYPES: [&str; 5] = ["All resources", "Symbols", "Images", "Video", "Audio"];
+        egui::ComboBox::from_id_salt("library-type-filter")
+            .selected_text(tr(TYPES[self.assets.kind_filter.min(4)]))
+            .show_ui(ui, |ui| {
+                for (i, label) in TYPES.iter().enumerate() {
+                    ui.selectable_value(&mut self.assets.kind_filter, i, tr(label));
+                }
+            });
+        let filtering = !self.assets.query.trim().is_empty() || self.assets.kind_filter != 0;
         ui.add_space(6.);
         let mut new_folder = false;
         let mut inspect_usage = None;
@@ -431,7 +520,16 @@ impl Editor {
             }
         });
         let mut list = vec![];
-        rows(self, None, 0, &mut list);
+        if filtering {
+            list = filtered_rows(self, &self.assets.query, self.assets.kind_filter);
+        } else {
+            rows(self, None, 0, &mut list);
+        }
+        if list.is_empty() {
+            ui.small(tr(
+                "No matching resources. Clear the search or change the type.",
+            ));
+        }
         let mut commit_rename = None;
         egui::ScrollArea::vertical()
             .id_salt("library-resources")
@@ -539,13 +637,7 @@ impl Editor {
                                 .iter()
                                 .find(|asset| asset.id == id)
                             {
-                                ui.painter().text(
-                                    icon.center(),
-                                    egui::Align2::CENTER_CENTER,
-                                    asset.icon(),
-                                    egui::FontId::proportional(20.),
-                                    tag,
-                                );
+                                design::draw(ui.painter(), icon, asset.icon(), tag);
                             }
                         }
                         _ => {}
@@ -618,7 +710,11 @@ impl Editor {
                                     .iter_mut()
                                     .find(|f| f.id == id)
                                 {
-                                    f.collapsed = !f.collapsed;
+                                    f.collapsed = if filtering { false } else { !f.collapsed };
+                                    if filtering {
+                                        self.assets.query.clear();
+                                        self.assets.kind_filter = 0;
+                                    }
                                 }
                             }
                             Asset::Symbol(id) => edit = Some(id),
@@ -631,9 +727,10 @@ impl Editor {
                             response.dnd_set_drag_payload(crate::media::MediaDrag(id));
                         }
                     }
-                    if response
-                        .rect
-                        .contains(ui.input(|i| i.pointer.interact_pos().unwrap_or(Pos2::ZERO)))
+                    if !filtering
+                        && response
+                            .rect
+                            .contains(ui.input(|i| i.pointer.interact_pos().unwrap_or(Pos2::ZERO)))
                     {
                         // The left gutter is outside the folder hierarchy.
                         let outdent = depth > 0
@@ -706,6 +803,10 @@ impl Editor {
                         });
                 }
             });
+        if filtering {
+            drop_target = None;
+            reorder = None;
+        }
         if let Some((old, new)) = replace_media {
             self.replace_media_placements(old, new);
         }
@@ -769,9 +870,11 @@ impl Editor {
                 }
             });
         }
-        ui.small(tr(
-            "Arrastra recursos entre carpetas. Doble clic abre; Renombrar cambia el nombre.",
-        ));
+        ui.small(tr(if filtering {
+            "Clear filters to organize folders. Drag resources to the canvas to use them."
+        } else {
+            "Arrastra recursos entre carpetas. Doble clic abre; Renombrar cambia el nombre."
+        }));
         if new_folder {
             let parent = match self.assets.selected {
                 Some(Asset::Folder(id)) => Some(id),
@@ -998,6 +1101,12 @@ impl Editor {
                     self.move_library_asset(source, target);
                 }
             }
+        }
+        if filtering
+            && pointer.is_some_and(|p| library_rect.contains(p))
+            && ui.input(|i| i.pointer.primary_released())
+        {
+            self.assets.drag = None;
         }
         if let Some(id) = insert {
             self.insert_symbol(id);

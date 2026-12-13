@@ -1,0 +1,772 @@
+[
+  {
+    "module": "documents",
+    "line": 473,
+    "source": "let response = egui::Modal::new(egui::Id::unique(\"recovery-error\")).show(ctx, |ui| {"
+  },
+  {
+    "module": "documents",
+    "line": 821,
+    "source": "egui::Modal::new(egui::Id::unique(\"close-document-confirm\")).show(ctx, |ui| {"
+  },
+  {
+    "module": "documents",
+    "line": 916,
+    "source": "crate::design::category(ui, \"EJEMPLOS\");"
+  },
+  {
+    "module": "documents",
+    "line": 923,
+    "source": "if response.on_hover_text(crate::i18n::tr(\"Open a copy of the example\")).clicked() {"
+  },
+  {
+    "module": "documents",
+    "line": 929,
+    "source": "crate::design::category(ui, \"EN CURSO\");"
+  },
+  {
+    "module": "documents",
+    "line": 967,
+    "source": "crate::design::category(ui, \"ARCHIVOS\");"
+  },
+  {
+    "module": "workspace",
+    "line": 48,
+    "source": "crate::design::category(ui, \"Layer objects\");"
+  },
+  {
+    "module": "workspace",
+    "line": 765,
+    "source": "crate::design::category(ui, \"VERSIÓN ACTUAL:\");"
+  },
+  {
+    "module": "workspace",
+    "line": 894,
+    "source": ".default_size(200.)"
+  },
+  {
+    "module": "workspace",
+    "line": 900,
+    "source": ".default_size(370.)"
+  },
+  {
+    "module": "workspace",
+    "line": 908,
+    "source": ".on_hover_text(\"Hide panel · Ctrl/Cmd+Shift+P\")"
+  },
+  {
+    "module": "workspace",
+    "line": 1108,
+    "source": ".on_hover_text(crate::i18n::tr("
+  },
+  {
+    "module": "workspace",
+    "line": 1177,
+    "source": ".on_hover_text(crate::i18n::tr(\"Viewport quality\"));"
+  },
+  {
+    "module": "inspector",
+    "line": 94,
+    "source": "egui::Window::new(crate::i18n::tr(if settings.creating {"
+  },
+  {
+    "module": "inspector",
+    "line": 257,
+    "source": ".on_hover_text(crate::i18n::tr(if fill { \"Relleno\" } else { \"Contorno\" }));"
+  },
+  {
+    "module": "inspector",
+    "line": 299,
+    "source": "design::category(ui, \"LIPSYNC\");"
+  },
+  {
+    "module": "inspector",
+    "line": 305,
+    "source": "design::category(ui, \"Light mask\");"
+  },
+  {
+    "module": "inspector",
+    "line": 314,
+    "source": "design::category(ui, \"HERRAMIENTA\");"
+  },
+  {
+    "module": "inspector",
+    "line": 429,
+    "source": "design::category(ui, \"TRAZO\");"
+  },
+  {
+    "module": "inspector",
+    "line": 438,
+    "source": ".on_hover_text(crate::i18n::tr("
+  },
+  {
+    "module": "inspector",
+    "line": 462,
+    "source": "design::category(ui, \"SUAVIZADO\");"
+  },
+  {
+    "module": "inspector",
+    "line": 473,
+    "source": "design::category(ui, \"Pen mode\");"
+  },
+  {
+    "module": "inspector",
+    "line": 492,
+    "source": "design::category(ui, \"FILL METHOD\");"
+  },
+  {
+    "module": "inspector",
+    "line": 508,
+    "source": ".on_hover_text(crate::i18n::tr("
+  },
+  {
+    "module": "inspector",
+    "line": 514,
+    "source": "design::category(ui, \"MULTI-FRAME FILL\");"
+  },
+  {
+    "module": "inspector",
+    "line": 601,
+    "source": "design::category(ui, \"PERFIL DEL CONTORNO\");"
+  },
+  {
+    "module": "studio",
+    "line": 566,
+    "source": "if response.on_hover_text(tr(tip)).clicked() {"
+  },
+  {
+    "module": "studio",
+    "line": 1273,
+    "source": "egui::Window::new(tr(\"Preferencias del programa…\"))"
+  },
+  {
+    "module": "studio",
+    "line": 1274,
+    "source": ".id(egui::Id::unique(\"preferences\")).open(&mut open).default_size([730.,620.])"
+  },
+  {
+    "module": "sequencer",
+    "line": 695,
+    "source": "egui::Window::new(tr(\"Exposure sheet\"))"
+  },
+  {
+    "module": "sequencer",
+    "line": 698,
+    "source": ".default_width(660.)"
+  },
+  {
+    "module": "sequencer",
+    "line": 848,
+    "source": ".on_hover_text(&layer.name);"
+  },
+  {
+    "module": "sequencer",
+    "line": 890,
+    "source": ".on_hover_text(format!("
+  },
+  {
+    "module": "sequencer",
+    "line": 1033,
+    "source": "let response = egui::Modal::new(remove_rig).show(ui.ctx(), |ui| {"
+  },
+  {
+    "module": "sequencer",
+    "line": 1062,
+    "source": ".default_size(240.)"
+  },
+  {
+    "module": "sequencer",
+    "line": 1076,
+    "source": ".default_size(300.)"
+  },
+  {
+    "module": "sequencer",
+    "line": 1199,
+    "source": "if ui.add(egui::DragValue::new(&mut frame).range(1..=total).update_while_editing(false)).on_hover_text(tr(\"Go to frame\")).changed() {"
+  },
+  {
+    "module": "sequencer",
+    "line": 1829,
+    "source": "let response=ui.interact(trash,ui.scope_id().with((\"delete-animation-track\",l)),Sense::click()).on_hover_text(tr(\"Delete animation track\"));"
+  },
+  {
+    "module": "sequencer",
+    "line": 1888,
+    "source": "response.on_hover_text(tr(if self.doc.layers[l].options.raster { \"Raster layer\" } else { \"Vector layer\" }))"
+  },
+  {
+    "module": "sequencer",
+    "line": 2201,
+    "source": ".on_hover_text(crate::i18n::message("
+  },
+  {
+    "module": "sequencer",
+    "line": 2338,
+    "source": "let delete=ui.interact(trash,ui.scope_id().with(\"delete-rigging-track\"),Sense::click()).on_hover_text(tr(\"Delete rigging track\"));"
+  },
+  {
+    "module": "sequencer",
+    "line": 2528,
+    "source": "hit.on_hover_text(&control_channels[index].2);"
+  },
+  {
+    "module": "frame_workflow",
+    "line": 161,
+    "source": "egui::Window::new(tr(\"Shift & Trace\"))"
+  },
+  {
+    "module": "frame_workflow",
+    "line": 163,
+    "source": ".default_width(250.)"
+  },
+  {
+    "module": "frame_workflow",
+    "line": 209,
+    "source": "egui::Window::new(tr(\"Transform keyframes\"))"
+  },
+  {
+    "module": "frame_workflow",
+    "line": 211,
+    "source": ".default_width(285.)"
+  },
+  {
+    "module": "animation",
+    "line": 573,
+    "source": "egui::Window::new(tr(\"Animation curves\"))"
+  },
+  {
+    "module": "animation",
+    "line": 576,
+    "source": ".default_width(560.)"
+  },
+  {
+    "module": "animation",
+    "line": 1120,
+    "source": "egui::Window::new(crate::i18n::tr(\"Shape Tween diagnostics\")).open(&mut open).default_width(480.).show(ctx, |ui| {"
+  },
+  {
+    "module": "channel_editor",
+    "line": 292,
+    "source": "if ui.small_button(\"×\").on_hover_text(\"Delete key\").clicked() {"
+  },
+  {
+    "module": "property_channels",
+    "line": 247,
+    "source": "egui::Window::new(\"Property curves\")"
+  },
+  {
+    "module": "property_channels",
+    "line": 249,
+    "source": ".default_size([560., 420.])"
+  },
+  {
+    "module": "library",
+    "line": 693,
+    "source": "design::category(ui, \"COLOR DE CARPETA\");"
+  },
+  {
+    "module": "library",
+    "line": 717,
+    "source": "egui::Window::new(tr(\"Where used\"))"
+  },
+  {
+    "module": "animation_clips",
+    "line": 793,
+    "source": "let response=egui::Modal::new(egui::Id::unique(\"delete-animation-resource\")).show(ctx,|ui|{"
+  },
+  {
+    "module": "animation_clips",
+    "line": 1268,
+    "source": "egui::Modal::new(egui::Id::unique(\"create-animation-clip\")).show(ctx,|ui|{"
+  },
+  {
+    "module": "animation_clips",
+    "line": 1275,
+    "source": "ui.separator();design::category(ui,\"LAYERS\");"
+  },
+  {
+    "module": "animation_clips",
+    "line": 1278,
+    "source": "ui.add_enabled(create.rig,egui::Checkbox::new(&mut create.root_motion,tr(\"Include root motion\"))).on_hover_text(tr(\"Disable to keep root bone translation fixed while reusing the action.\"));"
+  },
+  {
+    "module": "animation_clips",
+    "line": 1485,
+    "source": "let response=ui.interact(rect,ui.scope_id().with((\"animation-clip\",layer,span.start)),Sense::click_and_drag()).on_hover_text(tr(\"Drag to move · drag edges to trim · Shift-drag edges to stretch · right-click for options\"));"
+  },
+  {
+    "module": "animation_clips",
+    "line": 3106,
+    "source": "design::category(ui, \"COLOR DE CARPETA\");"
+  },
+  {
+    "module": "palette",
+    "line": 323,
+    "source": "crate::design::category(ui, \"MAIN PALETTE\");"
+  },
+  {
+    "module": "palette",
+    "line": 361,
+    "source": "crate::design::category(ui, \"LINKED COLORS\");"
+  },
+  {
+    "module": "palette",
+    "line": 422,
+    "source": "crate::design::category(ui, \"FAVOURITE COLORS\");"
+  },
+  {
+    "module": "palette",
+    "line": 709,
+    "source": "let response = response.on_hover_text(format!(\"{label}  {}\", hex(*color)));"
+  },
+  {
+    "module": "raster",
+    "line": 397,
+    "source": "response.on_hover_text(tr(\"Brush preview · pressure increases towards the centre\"));"
+  },
+  {
+    "module": "raster",
+    "line": 848,
+    "source": "crate::design::category(ui, \"Raster brush presets\");"
+  },
+  {
+    "module": "raster",
+    "line": 978,
+    "source": ".on_hover_text(tr("
+  },
+  {
+    "module": "node_edit",
+    "line": 1001,
+    "source": "crate::design::category(ui, \"VECTOR NODES\");"
+  },
+  {
+    "module": "node_edit",
+    "line": 1074,
+    "source": "crate::design::category(ui, \"PATH OPERATIONS\");"
+  },
+  {
+    "module": "node_edit",
+    "line": 1730,
+    "source": "egui::Window::new(crate::i18n::tr(\"Simplify Vector Path\"))"
+  },
+  {
+    "module": "node_edit",
+    "line": 1733,
+    "source": ".default_width(380.)"
+  },
+  {
+    "module": "geometry_ops",
+    "line": 170,
+    "source": "egui::Window::new(tr(if p.expand { \"Expand Stroke\" } else { \"Offset Path\" })).open(&mut open).default_width(360.).show(ctx, |ui| {"
+  },
+  {
+    "module": "shape_mask",
+    "line": 137,
+    "source": "crate::design::category(ui, \"Shape mask\");"
+  },
+  {
+    "module": "rectangle",
+    "line": 184,
+    "source": "design::category(ui, \"Rectangle corners\");"
+  },
+  {
+    "module": "rectangle",
+    "line": 218,
+    "source": "response.on_hover_text(tr(["
+  },
+  {
+    "module": "rectangle",
+    "line": 232,
+    "source": ".on_hover_text(tr(["
+  },
+  {
+    "module": "oval",
+    "line": 169,
+    "source": "crate::design::category(ui, \"Oval primitive\");"
+  },
+  {
+    "module": "vector_trim",
+    "line": 80,
+    "source": "crate::design::category(ui, \"Vector trim\");"
+  },
+  {
+    "module": "rig_ui",
+    "line": 432,
+    "source": "egui::Window::new(tr(\"Character Setup\"))"
+  },
+  {
+    "module": "rig_ui",
+    "line": 610,
+    "source": ".on_hover_text(tr(title));"
+  },
+  {
+    "module": "rig_ui",
+    "line": 1671,
+    "source": "design::category(ui, \"HUESOS\");"
+  },
+  {
+    "module": "rig_ui",
+    "line": 1732,
+    "source": "design::category(ui, \"JERARQUÍA\");"
+  },
+  {
+    "module": "rig_ui",
+    "line": 1889,
+    "source": "design::category(ui, \"SÍMBOLOS AFECTADOS\");"
+  },
+  {
+    "module": "rig_ui",
+    "line": 2029,
+    "source": "design::category(ui, \"INFLUENCIAS\");"
+  },
+  {
+    "module": "rig_ui",
+    "line": 2114,
+    "source": "design::category(ui, \"ANIMACIÓN\");"
+  },
+  {
+    "module": "rig_ui",
+    "line": 2212,
+    "source": "ui.add(egui::Label::new(egui::RichText::new(&target.name).strong()).truncate()).on_hover_text(&target.name);"
+  },
+  {
+    "module": "rig_ui",
+    "line": 2280,
+    "source": "design::category(ui, \"PUPPET VECTORIAL\");"
+  },
+  {
+    "module": "rig_ui",
+    "line": 2350,
+    "source": "design::category(ui, \"POSICIÓN DEL PIN\");"
+  },
+  {
+    "module": "rig_ui",
+    "line": 2378,
+    "source": "design::category(ui, \"ANIMACIÓN\");"
+  },
+  {
+    "module": "character",
+    "line": 220,
+    "source": ".on_hover_text(tr(BROW_POINTS[axis]));"
+  },
+  {
+    "module": "character",
+    "line": 307,
+    "source": ".on_hover_text(format!(\"{} {:.0}%\", tr(label), *value * 100.))"
+  },
+  {
+    "module": "character",
+    "line": 369,
+    "source": "response.on_hover_text(name).clicked()"
+  },
+  {
+    "module": "character",
+    "line": 1539,
+    "source": ".on_hover_text(text);"
+  },
+  {
+    "module": "character",
+    "line": 2593,
+    "source": "egui::Window::new(tr(\"Character Rig Controllers\"))"
+  },
+  {
+    "module": "character",
+    "line": 2597,
+    "source": ".default_size(egui::vec2("
+  },
+  {
+    "module": "character",
+    "line": 2610,
+    "source": "crate::design::category(ui, \"FACE CONTROLS\");"
+  },
+  {
+    "module": "character",
+    "line": 2614,
+    "source": "crate::design::category(ui, \"HAND CONTROLS\");"
+  },
+  {
+    "module": "character",
+    "line": 2618,
+    "source": "crate::design::category(ui, \"OTHER CONTROLS\");"
+  },
+  {
+    "module": "character",
+    "line": 2910,
+    "source": "response.on_hover_text(name);"
+  },
+  {
+    "module": "character",
+    "line": 2914,
+    "source": ".on_hover_text(name);"
+  },
+  {
+    "module": "character",
+    "line": 3206,
+    "source": ".on_hover_text(tr(\"Previous views\"));"
+  },
+  {
+    "module": "character",
+    "line": 3212,
+    "source": ".on_hover_text(tr(\"Next views\"));"
+  },
+  {
+    "module": "character",
+    "line": 4573,
+    "source": "egui::Window::new(tr(\"Rig Checklist\"))"
+  },
+  {
+    "module": "character",
+    "line": 4578,
+    "source": ".default_width(216.)"
+  },
+  {
+    "module": "character",
+    "line": 4586,
+    "source": ".on_hover_text(character_name);"
+  },
+  {
+    "module": "character",
+    "line": 4597,
+    "source": ".on_hover_text(&layer.name);"
+  },
+  {
+    "module": "character",
+    "line": 4712,
+    "source": ".on_hover_text(tr("
+  },
+  {
+    "module": "character",
+    "line": 4760,
+    "source": ".on_hover_text(pending.join(\", \"));"
+  },
+  {
+    "module": "lip",
+    "line": 539,
+    "source": "egui::Window::new(tr(\"Dialogue Lip Sync\"))"
+  },
+  {
+    "module": "lip",
+    "line": 542,
+    "source": ".default_width(620.)"
+  },
+  {
+    "module": "lip",
+    "line": 779,
+    "source": ".on_hover_text(tr(\"Manual corrections are protected automatically. Unlock a key to let automated sync replace it within the phrase range.\"))"
+  },
+  {
+    "module": "lip",
+    "line": 785,
+    "source": "design::category(ui, \"AUTOMATED SYNC\");"
+  },
+  {
+    "module": "lip",
+    "line": 982,
+    "source": "design::category(ui, \"Lip Sync poses\");"
+  },
+  {
+    "module": "lip",
+    "line": 1125,
+    "source": "design::category(ui, \"LIPSYNC\");"
+  },
+  {
+    "module": "lip",
+    "line": 1222,
+    "source": "design::category(ui, \"AUTOMATED SYNC\");"
+  },
+  {
+    "module": "lip",
+    "line": 1470,
+    "source": "design::category(ui, \"LIPSYNC\");"
+  },
+  {
+    "module": "mannequin",
+    "line": 173,
+    "source": "crate::design::category(ui, \"REFERENCIA\");"
+  },
+  {
+    "module": "mannequin",
+    "line": 201,
+    "source": "crate::design::category(ui,\"PROPORCIONES\");"
+  },
+  {
+    "module": "mannequin",
+    "line": 207,
+    "source": "crate::design::category(ui, \"ROTACIÓN 3D\");"
+  },
+  {
+    "module": "mannequin",
+    "line": 219,
+    "source": "crate::design::category(ui,\"ARTICULACIÓN\");"
+  },
+  {
+    "module": "mannequin",
+    "line": 230,
+    "source": "crate::design::category(ui,\"POSE\");"
+  },
+  {
+    "module": "mannequin",
+    "line": 239,
+    "source": "crate::design::category(ui, \"CAPA DE REFERENCIA\");"
+  },
+  {
+    "module": "reftool",
+    "line": 345,
+    "source": "let response = egui::Window::new(format!(\"RefTool · {}\", reference.name))"
+  },
+  {
+    "module": "reftool",
+    "line": 356,
+    "source": ".default_size(Vec2::new(reference.size[0], reference.size[1]))"
+  },
+  {
+    "module": "light",
+    "line": 1569,
+    "source": "design::category(ui, \"Lighting presets\");"
+  },
+  {
+    "module": "light",
+    "line": 1765,
+    "source": "design::category(ui, \"Painted relief\");"
+  },
+  {
+    "module": "light",
+    "line": 1915,
+    "source": "design::category(ui, \"Light receivers\");"
+  },
+  {
+    "module": "light",
+    "line": 1975,
+    "source": "design::category(ui, \"Light mask\");"
+  },
+  {
+    "module": "light",
+    "line": 2015,
+    "source": "design::category(ui, \"Cast shadow\");"
+  },
+  {
+    "module": "light",
+    "line": 2172,
+    "source": "design::category(ui, kind.name());"
+  },
+  {
+    "module": "light",
+    "line": 2181,
+    "source": "design::category(ui, \"Light source\");"
+  },
+  {
+    "module": "light",
+    "line": 2273,
+    "source": "design::category(ui, \"Surface shading\");"
+  },
+  {
+    "module": "light",
+    "line": 2315,
+    "source": "design::category(ui, \"Light keyframes\");"
+  },
+  {
+    "module": "post",
+    "line": 1379,
+    "source": ".on_hover_text(tr(\"Vignette color\"));"
+  },
+  {
+    "module": "post",
+    "line": 1383,
+    "source": ".on_hover_text(tr(\"Dominant color\"));"
+  },
+  {
+    "module": "depth",
+    "line": 164,
+    "source": "design::button(ui, Icon::Info, \"\", \"Ayuda de cámara\", open, true).on_hover_text(tr(HELP));"
+  },
+  {
+    "module": "depth",
+    "line": 177,
+    "source": "design::category(ui, \"Profundidad de campo\");"
+  },
+  {
+    "module": "depth",
+    "line": 817,
+    "source": "egui::Window::new(tr(\"Profundidad de capas\"))"
+  },
+  {
+    "module": "depth",
+    "line": 820,
+    "source": ".default_size([740., 600.])"
+  },
+  {
+    "module": "depth",
+    "line": 935,
+    "source": ".on_hover_text(tr(\"Distancia a la cámara\"))"
+  },
+  {
+    "module": "media",
+    "line": 1595,
+    "source": "egui::Window::new(tr(\"Añadir audio a una pista\"))"
+  },
+  {
+    "module": "media",
+    "line": 1780,
+    "source": ".on_hover_text(if column == 0 {"
+  },
+  {
+    "module": "typography",
+    "line": 486,
+    "source": "crate::design::category(ui, \"CONTENIDO\");"
+  },
+  {
+    "module": "typography",
+    "line": 501,
+    "source": "crate::design::category(ui, \"TIPOGRAFÍA\");"
+  },
+  {
+    "module": "typography",
+    "line": 565,
+    "source": "crate::design::category(ui, \"RELLENO\");"
+  },
+  {
+    "module": "typography",
+    "line": 585,
+    "source": "crate::design::category(ui, \"CONTORNO\");"
+  },
+  {
+    "module": "exporter",
+    "line": 420,
+    "source": "egui::Modal::new(egui::Id::unique(\"ffmpeg-setup\")).show(ctx,|ui|{"
+  },
+  {
+    "module": "exporter",
+    "line": 490,
+    "source": "egui::Window::new(tr(\"Exportando…\"))"
+  },
+  {
+    "module": "exporter",
+    "line": 524,
+    "source": "egui::Window::new(tr(if self.storyboard_active() {\"Export Animatic\"}else{match s.format {"
+  },
+  {
+    "module": "exporter",
+    "line": 581,
+    "source": ".on_hover_text(tr(\"Conservar proporción\"))"
+  },
+  {
+    "module": "project_save",
+    "line": 641,
+    "source": "egui::Modal::new(egui::Id::unique(\"project-save-conflict\")).show(ctx, |ui| {"
+  },
+  {
+    "module": "project_save",
+    "line": 683,
+    "source": "egui::Modal::new(egui::Id::unique(\"project-save-error\")).show(ctx, |ui| {"
+  },
+  {
+    "module": "updater",
+    "line": 330,
+    "source": "egui::Window::new(tr(\"Actualizaciones de LibreToon\"))"
+  },
+  {
+    "module": "update_install",
+    "line": 741,
+    "source": "egui::Modal::new(egui::Id::unique(\"update-save-documents\")).show(ctx, |ui| {"
+  }
+]

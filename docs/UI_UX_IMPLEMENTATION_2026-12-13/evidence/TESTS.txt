@@ -1,0 +1,696 @@
+   Compiling libretoon v1.1.0 (C:\Users\alvar\Documents\Codex\2026-10-29\hol\outputs\LibreToon)
+warning: hard linking files in the incremental compilation cache failed. copying files instead. consider moving the cache directory to a file system which supports hard linking in session dir `\\?\C:\Users\alvar\Documents\Codex\2026-10-29\hol\outputs\LibreToon\target\debug\incremental\libretoon-3hr1zl9sslcl4\s-hp1fy7twx8-1s79wr3-working`
+
+warning: `libretoon` (bin "libretoon" test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 03s
+     Running unittests src\main.rs (target\debug\deps\libretoon-991bf09d36db4c54.exe)
+
+running 685 tests
+test advanced::tests::benchmark_scene_features ... ignored
+test advanced::tests::invalid_folder_and_symbol_cycles_are_rejected ... ok
+test advanced::tests::clipping_layers_and_opacity_render_without_mutating_source ... ok
+test advanced::tests::gradients_keep_stops_alpha_and_coordinates_through_save_and_transform ... ok
+test advanced::tests::non_round_caps_have_distinct_geometry_and_survive_native_save ... ok
+test advanced::tests::toon_metadata_survives_selection_cuts ... ok
+test animation::independent_channel_tests::independent_channel_graph_visual_qa ... ignored, headless graph UI visual QA; use isolated LOCALAPPDATA
+test animation::independent_channel_tests::camera_channels_do_not_change_other_properties ... ok
+test animation::camera_value_regressions::camera_values_use_one_clock_across_multiple_pose_segments ... ok
+test animation::independent_channel_tests::legacy_curves_keep_identical_evaluation_and_invalid_channel_is_rejected ... ok
+test animation::independent_channel_tests::independent_x_does_not_change_y_or_scale_and_native_roundtrips ... ok
+test advanced::tests::toon_budgets_are_per_region_independent_and_survive_fla ... ok
+test advanced::tests::symbol_loop_once_and_single_frame_are_distinct ... ok
+test advanced::tests::camera_reordering_ripples_cuts_without_gaps_or_lost_resources ... ok
+test advanced::tests::exposures_propagate_edits_and_duration_operations_shift_keys ... ok
+test advanced::tests::library_protects_parent_instances_and_rejects_indirect_recursion ... ok
+test advanced::tests::fill_brush_is_clipped_to_existing_fills_and_undo_restores_them ... ok
+test advanced::tests::camera_cuts_are_adjacent_and_export_zoom_includes_stroke_width ... ok
+test advanced::tests::symbol_editing_and_recovery_snapshot_preserve_the_parent_scene ... ok
+test animation_clips::collection_regressions::deleting_rigging_keeps_artwork_and_other_contexts_and_is_undoable ... ok
+test animation_clips::collection_regressions::last_animation_track_can_be_deleted_and_undo_restores_it ... ok
+test advanced::stroke_gradient_tests::independent_gradients_survive_transforms_native_svg_fla_and_single_undo ... ok
+test animation_clips::collection_regressions::nested_folder_deletion_moves_children_to_parent_and_keeps_assets ... ok
+test animation_clips::collection_regressions::folders_reparent_reorder_color_and_roundtrip_without_losing_clips ... ok
+test animation_clips::tests::capture_preserves_shared_editable_art_and_exact_cut_timing ... ok
+test animation_clips::tests::animated_instance_selection_follows_the_current_pose ... ok
+test animation_clips::folder_compatibility::an_empty_animation_folder_survives_native_fla ... ok
+test animation_clips::tests::deleting_a_used_resource_confirms_then_removes_instances_and_undo_restores ... ok
+test animation_clips::tests::extending_loop_left_preserves_fractional_phase_in_both_directions ... ok
+test animation_clips::tests::extending_other_layers_never_lengthens_an_existing_clip ... ok
+test animation_clips::tests::moving_between_tracks_deletes_the_empty_source_and_undo_restores_both ... ok
+test animation_clips::tests::ping_pong_has_no_duplicated_endpoints_and_survives_serialization ... ok
+test animation_clips::tests::speed_changes_do_not_silently_drop_source_frames_at_scene_limit ... ok
+test animation_clips::tests::rigs_are_kept_editable_and_optional_root_motion_is_isolated ... ok
+test animation_tests::benchmark_motion_resolution ... ignored, manual release benchmark
+test animation_tests::bezier_path_and_acceleration_change_timing_without_moving_endpoints ... ok
+test animation_clips::tests::resource_deletion_preserves_other_resources_and_cleans_other_scenes ... ok
+test animation_clips::tests::trim_stretch_and_speed_share_the_same_source_window ... ok
+test animation_clips::tests::native_fla_and_json_keep_assets_tracks_and_source_frames ... ok
+test animation_tests::gradient_fit_preserves_orientation ... ok
+test animation_clips::tests::trimming_slow_motion_preserves_the_fractional_playback_phase ... ok
+test animation_tests::motion_interpolates_translation_rotation_scale_and_symbol_frame ... ok
+test animation_tests::camera_keys_interpolate_and_editor_frame_stays_fixed ... ok
+test animation_tests::invalid_scene_and_tween_metadata_are_rejected ... ok
+test animation_tests::explicitly_enabled_motion_preserves_source_and_undo ... ok
+test appearance_tests::bundled_font_covers_locale_names_cyrillic_and_cjk ... ok
+test animation_tests::scenes_keep_art_names_order_and_movie_projection_after_save ... ok
+test animation_tests::eyedropper_copies_gradient_stops_alpha_and_direction_into_selected_fill ... ok
+test appearance_tests::original_dark_is_default_and_every_theme_has_readable_text ... ok
+test appearance_tests::preferences_keep_theme_locale_shortcuts_and_legacy_spanish ... ok
+test appearance_tests::locales_switch_immediately_and_portuguese_regions_are_distinct ... ok
+test audit_regressions::audit_20261123_regressions::eyedropper_samples_displayed_stroke_gradient ... ok
+test animation_tests::shape_tween_interpolates_bezier_geometry_and_round_trips ... ok
+test animation_clips::tests::clip_move_trim_stretch_loop_delete_and_undo_preserve_other_tracks ... ok
+test animation_clips::folder_compatibility::cross_project_frame_paste_detaches_imported_clips_from_source_folders ... ok
+test audit_regressions::audit_20261123_regressions::puppet_keeps_stroke_gradient ... ok
+test animation_clips::tests::timeline_pointer_moves_and_trims_clips_without_inserting_keyframes ... ok
+test animation_clips::tests::releasing_shift_before_mouse_keeps_stretch_mode ... ok
+test brush::incremental_tests::benchmark_long_stroke ... ignored, manual release benchmark
+test audit_regressions::audit_20261123_regressions::wand_selects_visible_interpolated_drawing ... ok
+test brush::incremental_tests::duplicates_short_segments_and_long_jumps_match_original ... ok
+test audit_regressions::repeated_edits_in_one_gesture_keep_held_exposures_synchronized ... ok
+test brush::tests::smoothing_reduces_jitter_and_preserves_endpoints ... ok
+test brush::tests::smoothing_zero_and_taps_are_unchanged ... ok
+test audit_regressions::malformed_native_and_svg_inputs_do_not_panic ... ok
+test brush::tests::stabilizer_has_bounded_lag_and_zero_preserves_input ... ok
+test appearance_tests::locale_choices_have_complete_catalogues_and_preserve_placeholders ... ok
+test bucket::tests::closing_gaps_keeps_paint_out_of_a_small_tip_connected_to_a_bounded_face ... ok
+test bucket::tests::face_cache_reuses_color_changes_and_invalidates_geometry ... ok
+test bucket::tests::fill_overlap_covers_ink_without_painting_over_a_virtual_bridge ... ok
+test brush::incremental_tests::long_stroke_filter_work_grows_linearly ... ok
+test bucket::tests::fills_closed_regions_and_rejects_unbounded_space ... ok
+test bucket::tests::gap_levels_close_only_gaps_within_their_threshold ... ok
+test bucket::tests::large_gap_does_not_create_a_face_from_open_parallel_strokes ... ok
+test bucket::tests::preview_reports_bridges_without_changing_ink_or_fill_geometry ... ok
+test bucket::tests::unrelated_fill_does_not_round_a_narrow_channel_with_a_line_gap ... ok
+test bucket::painted_gap_regressions::gaps_between_filled_brush_silhouettes_close_without_rewriting_contours ... ok
+test canvas::gesture_tests::transformed_offstage_art_survives_save_and_export ... ok
+test canvas::gesture_tests::middle_and_space_drag_pan_without_drawing ... ok
+test canvas::feature_gesture_tests::fill_brush_gesture_never_adds_ink_outside_the_fill_and_locked_layers_ignore_it ... ok
+test canvas::new_tool_regressions::arranging_objects_keeps_selection_geometry_and_undo ... ok
+test canvas::new_tool_regressions::brush_and_eraser_sizes_remain_independent_and_drive_actual_erasure ... ok
+test canvas::new_tool_regressions::area_delete_of_linked_primitives_is_deferred_and_undo_restores_parameters ... ok
+test canvas::new_tool_regressions::brush_cursor_uses_high_contrast_radius_and_recovers_default_outside_canvas ... ok
+test canvas::new_tool_regressions::crossing_selection_deletes_only_the_chosen_segment_and_saves_curves ... ok
+test brush::incremental_tests::every_prefix_matches_original_filter ... ok
+test canvas::new_tool_regressions::camera_drag_moves_art_with_pointer_and_records_local_key ... ok
+test animation_clips::tests::manager_and_creation_dialog_render_without_touching_document ... ok
+test canvas::new_tool_regressions::centered_shape_modifiers_work_in_all_drag_directions ... ok
+test canvas::new_tool_regressions::eyedropper_samples_transformed_bitmap_and_ignores_transparent_pixels ... ok
+test canvas::new_tool_regressions::double_click_selects_the_connected_strokes_but_not_a_separate_line ... ok
+test canvas::new_tool_regressions::hand_and_zoom_preserve_art_and_zoom_anchors_at_pointer ... ok
+test canvas::new_tool_regressions::eraser_removes_fill_and_axis_sections_in_a_single_undo_step ... ok
+test canvas::new_tool_regressions::moving_held_art_edits_exposure_without_creating_motion ... ok
+test canvas::new_tool_regressions::fill_face_selection_conserves_area_and_leaves_crossing_contour_untouched ... ok
+test canvas::new_tool_regressions::lasso_and_polygon_defer_cut_until_edit_and_undo_it ... ok
+test animation_clips::tests::complete_short_round_trips_native_scenes_clips_audio_references_and_png_export ... ok
+test canvas::new_tool_regressions::scroll_preferences_roundtrip_and_older_settings_default_to_auto ... ok
+test canvas::new_tool_regressions::new_shapes_are_editable_and_roundtrip_native_fla ... ok
+test canvas::new_tool_regressions::pen_nodes_support_the_same_undo_redo_actions_as_committed_art ... ok
+test canvas::new_tool_regressions::node_edit_with_pen_release_does_not_follow_hover_outside_canvas ... ok
+test canvas::new_tool_regressions::selected_fill_and_stroke_update_directly_and_undo_one_gesture ... ok
+test canvas::new_tool_regressions::wand_eyedropper_and_connected_object_selection_are_distinct ... ok
+test canvas::node_drag_regressions::releasing_pen_or_mouse_ignores_later_hover_positions ... ok
+test canvas::new_tool_regressions::stylus_eraser_erases_without_replacing_the_selected_tool ... ok
+test canvas::new_tool_regressions::precision_scroll_pans_and_pinch_zooms_without_keying_camera ... ok
+test canvas::new_tool_regressions::symbol_pivot_survives_deselection_and_serialization_without_moving_art ... ok
+test canvas::rotation_regressions::fit_resets_position_zoom_and_rotation ... ok
+test canvas::new_tool_regressions::select_tool_edits_visible_bezier_handles_without_switching_tools ... ok
+test canvas::node_drag_regressions::smooth_handle_keeps_opposite_length_and_corner_does_not_grow_a_tangent ... ok
+test canvas::rotation_regressions::rotation_and_oriented_frame_are_rigid ... ok
+test canvas::rotation_regressions::view_rotation_preserves_scale_and_distances ... ok
+test audit_regressions::audit_20261123_regressions::one_light_drag_has_one_undo_entry ... ok
+test canvas::new_tool_regressions::wheel_zoom_keeps_camera_and_parallax_art_anchored_to_cursor ... ok
+test canvas::shape_feedback_regressions::shape_cursor_and_grid_snapping_work_through_real_canvas_input ... ok
+test canvas::styling_gesture_tests::bucket_click_creates_vector_fill_and_recolor_does_not_accumulate_faces ... ok
+test canvas::styling_gesture_tests::bucket_can_relink_an_existing_flattened_fill_to_a_closed_curve ... ok
+test canvas::styling_gesture_tests::linked_bucket_fill_follows_edited_nodes_and_survives_undo ... ok
+test canvas::styling_gesture_tests::next_bucket_keyframes_include_current_and_skip_other_held_frames ... ok
+test canvas::styling_gesture_tests::background_single_fill_only_edits_current_frame_and_is_one_undo ... ok
+test canvas::styling_gesture_tests::resized_stage_keeps_world_screen_inverse_under_rotation ... ok
+test canvas::styling_gesture_tests::alt_drag_duplicates_once_preserves_original_and_uses_one_undo ... ok
+test canvas::tests::pivot_stays_fixed_under_scale_and_rotation ... ok
+test canvas::tests::rotated_rectangle_preserves_four_edges ... ok
+test canvas::tests::stroke_hit_tests_geometry_not_bounds ... ok
+test canvas::tests::symbol_outline_dashes_are_visible_and_bounded_at_high_zoom ... ok
+test canvas::styling_gesture_tests::alt_click_does_not_duplicate_and_escape_cancels_copy_with_history ... ok
+test canvas::tests::view_inverse_with_rotation_pan_zoom ... ok
+test canvas::styling_gesture_tests::rectangle_selection_keeps_fill_and_relink_snaps_existing_separate_fill ... ok
+test canvas::styling_gesture_tests::linked_bucket_tracks_separate_strokes_with_one_undo_and_held_exposure ... ok
+test canvas::styling_gesture_tests::width_tool_widens_locally_and_undo_restores_uniform_centerline ... ok
+test canvas::styling_gesture_tests::dragging_a_filled_rectangle_does_not_peel_its_fill_off ... ok
+test canvas::vector_gesture_tests::pen_alt_click_converts_existing_curve_without_adding_an_anchor ... ok
+test canvas::vector_gesture_tests::brush_can_start_and_finish_outside_the_white_stage ... ok
+test canvas::vector_gesture_tests::clicking_first_pen_anchor_closes_a_filled_shape ... ok
+test canvas::vector_gesture_tests::all_pointer_samples_in_one_frame_survive_vector_brush_completion ... ok
+test channel_editor::tests::retiming_preserves_tangents_and_rejects_collisions ... ok
+test canvas::vector_gesture_tests::pen_click_drag_creates_real_handles_and_enter_finishes_open_path ... ok
+test canvas::styling_gesture_tests::bucket_preview_does_not_edit_or_add_history_until_confirmed ... ok
+test character::tests::brow_center_control_bends_a_line_even_without_a_center_node ... ok
+test canvas::vector_gesture_tests::selection_marquee_separates_fill_instead_of_requiring_whole_object ... ok
+test character::batch::tests::batch_mirror_remaps_masks_and_batch_names_each_use_one_undo ... ok
+test character::batch::tests::batch_attach_preserves_selected_eye_mask_and_undoes_once ... ok
+test character::tests::eye_tween_rebuilds_fragmented_fill_from_the_edited_outline ... ok
+test canvas::vector_gesture_tests::vector_brush_records_two_document_pixels_at_different_zooms ... ok
+test character::tests::lifting_one_brow_end_preserves_smooth_tangents_between_segments ... ok
+test canvas::vector_gesture_tests::shift_selection_and_node_marquee_do_not_edit_until_a_group_drag ... ok
+test command_helper::tests::command_helper_visual_qa ... ignored, headless command helper visual QA
+test character::tests::turnaround_interpolates_across_blank_views_in_both_directions ... ok
+test command_helper::tests::every_tool_has_a_gesture_reference ... ok
+test command_helper::tests::contrast_follows_stage_when_panning_zooming_and_rotating ... ok
+test character::tests::character_view_selects_artwork_and_keeps_missing_views_editable ... ok
+test command_helper::tests::shortcut_search_ignores_spacing_and_case ... ok
+test command_helper::tests::helper_tracks_modes_without_mutating_artwork ... ok
+test character::tests::character_can_be_built_and_animated_from_boneless_vector_art ... ok
+test compat_tests::animate_directory_size_quirk_recovers_art_and_reports_it_without_relaxing_integrity ... ok
+test compat_tests::animate_classic_motion_tween_and_alpha_are_interpolated ... ok
+test compat_tests::absent_symbol_type_uses_animate_default_movie_clip_clock ... ok
+test compat_tests::animate_movie_clip_keeps_own_clock_under_one_frame_parent ... ok
+test compat_tests::animate_nested_groups_symbol_matrices_and_button_up_state ... ok
+test compat_tests::audit_archive_index_checks_crc_duplicates_and_local_header_consistency ... ok
+test canvas::vector_gesture_tests::rectangle_modes_keep_fill_and_stroke_independent ... ok
+test compat_tests::audit_empty_or_out_of_range_frame_lookup_is_safe ... ok
+test compat_tests::animate_scenes_exposures_empty_keys_and_scripts_import_together ... ok
+test compat_tests::audit_exponential_symbol_expansion_is_rejected_before_render ... ok
+test character::tests::shared_attachment_command_skips_noops_rejects_self_and_undoes_once ... ok
+test compat_tests::benchmark_audit_shared_validation ... ignored, manual audit benchmark; reports CPU validation only
+test compat_tests::audit_symbol_depth_is_independent_of_library_order ... ok
+test compat_tests::animate_import_keeps_wav_on_its_scene_and_masked_art_and_guides ... ok
+test compat_tests::external_student_fla_import ... ignored, manual external FLA fixture; set LIBRETOON_IMPORT_FIXTURES
+test compat_tests::compressed_animate_container_is_supported ... ok
+test compat_tests::corrupt_native_metadata_falls_back_to_visible_xfl ... ok
+test compat_tests::gradient_and_colored_background_survive_vector_import ... ok
+test compat_tests::malformed_element_is_skipped_and_fractional_fps_are_reported ... ok
+test compat_tests::legacy_native_json_with_fla_extension_remains_readable ... ok
+test compat_tests::malformed_xml_and_legacy_binary_fla_fail_clearly ... ok
+test compat_tests::audit_clipboard_rejects_same_id_different_symbol_definition_and_refreshes_tracks ... ok
+test compat_tests::missing_media_and_unsupported_effects_leave_other_vectors_intact ... ok
+test compat_tests::nested_movie_clip_starts_when_its_parent_enters_the_scene ... ok
+test compat_tests::unimplemented_motion_keeps_keys_and_exposures_with_a_report ... ok
+test compat_tests::utf16_xfl_with_bom_is_supported ... ok
+test depth::focus_key_tests::keys_interpolate_all_numeric_optics_and_step_method_and_quality ... ok
+test command_helper::tests::toggling_overlay_preserves_viewport_layout_and_stage_transform ... ok
+test depth::integration_tests::benchmark_camera_depth_and_blur ... ignored, manual release benchmark; software compositing, not whole-app FPS
+test compat_tests::recursive_animate_symbols_are_pruned_without_discarding_other_art ... ok
+test command_helper::tests::overlay_does_not_intercept_canvas_strokes ... ok
+test compat_tests::pasted_rigged_symbol_keeps_pose_with_independent_track_and_binding ... ok
+test depth::focus_key_tests::splitting_and_trimming_a_camera_preserve_evaluated_focus_and_undo ... ok
+test depth::invalidation_tests::camera_edit_keeps_frames_outside_its_interpolation_segment ... ok
+test depth::invalidation_tests::an_edit_keeps_unrelated_prepared_frames ... ok
+test depth::resident_integration_tests::viewport_uses_shared_device_callbacks_without_readback_and_recovers ... ignored, requires GPU; real egui callbacks, frame changes, resident cache and fallback
+test depth::invalidation_tests::fps_changes_invalidate_prepared_frames_and_scene_changes_change_identity ... ok
+test depth::progressive_preview_refines_only_the_current_frame ... ok
+test depth::tests::benchmark_dbgt_preview_cache ... ignored
+test depth::tests::composited_preview_reuses_frames_and_rejects_results_after_editing ... ok
+test depth::tests::compositing_edits_keep_displaying_completed_previews_while_dragging ... ok
+test depth::tests::both_blur_methods_preserve_premultiplied_color_and_output_size ... ok
+test depth::tests::default_depth_keeps_legacy_projection_and_maintain_size_preserves_art ... ok
+test depth::tests::depth_and_optics_roundtrip_and_old_projects_keep_defaults ... ok
+test depth::tests::failed_preview_does_not_restart_forever_at_zero_percent ... ok
+test depth::tests::focus_interval_is_inclusive_and_transitions_continuously ... ok
+test depth::tests::gpu_live_viewport_finishes_while_the_workspace_repaints ... ignored, GPU and asynchronous viewport integration; optional production project
+test depth::tests::hidden_editor_blur_does_not_schedule_rendering_or_change_export ... ok
+test depth::tests::adaptive_preview_refines_without_losing_effects_or_prepared_playback ... ok
+test depth::tests::independent_symbol_uses_its_playback_clock_in_the_preview_key ... ok
+test depth::tests::nearby_layers_move_more_and_editor_projection_matches_export ... ok
+test bucket::tests::brush_fill_meets_ink_without_a_gutter_or_spilling_outside ... ok
+test depth::tests::post_preview_draws_live_artwork_instead_of_the_previous_frame_while_pending ... ok
+test depth::tests::preparing_a_range_fills_earlier_and_later_frames_and_survives_play ... ok
+test depth::focus_key_tests::focus_pull_changes_the_exported_sharp_plane ... ok
+test dialogue::tests::animation_tag_loop_includes_end_and_wraps_large_steps ... ok
+test dialogue::tests::tag_drag_moves_the_range_and_resizes_without_crossing_an_edge ... ok
+test depth::tests::playback_keeps_processed_preview_and_presents_late_completed_frames ... ok
+test depth::integration_tests::depth_window_and_camera_properties_render_on_a_laptop_sized_ui ... ok
+test document::tests::project_round_trip_and_validation ... ok
+test document::tests::reject_mismatched_timeline ... ok
+test documents::motion_tween_example_is_compact_and_retains_its_animation ... ok
+test drawing::pressure_gap_tests::late_pressure_and_missing_release_packet_do_not_make_full_width_dots ... ok
+test editing::tests::crossing_splits_only_clicked_axis_and_retains_profile ... ok
+test depth::integration_tests::offstage_art_can_blur_into_the_camera_frame ... ok
+test editing::tests::fusion_replaces_covered_paint_and_unifies_matching_colors ... ok
+test editing::tests::hand_painted_fill_keeps_crossed_line_art_above_it ... ok
+test editing::tests::overlapping_primitive_keeps_its_fill_and_closed_stroke_in_one_mark ... ok
+test examples::render_shipped_examples ... ignored, manual rendering of shipped examples for visual review
+test editing::tests::polygon_selection_preserves_area_and_exact_curve_endpoints ... ok
+test exporter::audit_log_tests::ffmpeg_logs_are_drained_with_bounded_storage ... ok
+test exporter::tests::benchmark_lit_camera_cache ... ignored, manual lighting preview benchmark with a camera project fixture
+test compat_tests::bundled_fla_examples_survive_a_native_save_and_reopen ... ok
+test exporter::tests::camera_subpixel_translation_does_not_open_shared_triangle_edges ... ok
+test exporter::tests::export_all_containers_with_ffmpeg ... ignored
+test exporter::tests::export_rasterizes_lit_vector_edges_at_camera_resolution ... ok
+test exporter::tests::gpu_raster_matches_software_planes ... ignored, requires a GPU; compare rasterized vector and textured planes
+test exporter::tests::gpu_video_transparency_and_folder_effects_match_reference ... ignored, requires GPU; video ordering, transparent output and folder effects
+test exporter::tests::maximum_mp4_and_mkv_preserve_every_rgb_pixel ... ignored, manual external FFmpeg test; verifies RGB pixels, not merely a quality label
+test exporter::tests::movie_raster_respects_scene_order_motion_and_camera_keys ... ok
+test exporter::tests::quality_scale_increases_fidelity_and_keeps_lossless_at_100 ... ok
+test animation_clips::collection_regressions::actual_manager_drag_to_canvas_creates_a_clip_track ... ok
+test exporter::tests::radial_gradient_is_rasterized_with_multiple_colors_and_alpha ... ok
+test exporter::tests::render_external_camera_fixture ... ignored, manual camera and lighting project fixture
+test exporter::tests::raster_uses_only_visible_document_geometry ... ok
+test depth::tests::export_blurs_only_unfocused_planes_and_svg_has_layer_filters ... ok
+test exporter::tests::video_slot_controls_compositing_above_and_below_animation ... ok
+test exporter::transparent_gif_tests::transparent_gif_preserves_empty_background_and_clears_previous_frame ... ignored, requires installed FFmpeg; validates encoded GIF alpha and frame disposal
+test exporter::transparent_video_tests::mov_alpha_preserves_transparency_and_straight_edge_colors ... ignored, requires FFmpeg with ProRes 4444 encoder and decoder
+test exporter::tests::sprite_sheet_exports_frames_in_order_with_transparent_spacing ... ok
+test exposure_resize::tests::boundary_drag_retimes_only_existing_key_and_undo_restores_exposures ... ok
+test exposure_resize::tests::final_exposure_can_extend_and_shorten_without_blank_keys ... ok
+test exporter::ui_raster_preserves_panel_image_colors ... ok
+test exposure_resize::tests::shortening_a_scene_never_discards_other_layer_keys ... ok
+test ffmpeg_setup::tests::cancellation_never_starts_a_download_or_changes_an_installation ... ok
+test ffmpeg_setup::tests::catalog_only_contains_pinned_https_downloads_for_supported_targets ... ok
+test ffmpeg_setup::tests::digest_parser_handles_localized_certutil_and_unix_output ... ok
+test ffmpeg_setup::tests::download_configure_ffmpeg_and_verify_export_capabilities ... ignored, manual network install test; uses isolated LOCALAPPDATA
+test exposure_resize::tests::pointer_handle_resizes_and_escape_cancels_without_history ... ok
+test fla::legacy_fixture_tests::external_legacy_native_fla_preserves_layers_and_exposures ... ignored, manual external legacy FLA fixture
+test ffmpeg_setup::tests::wheel_selection_rejects_missing_or_ambiguous_binaries ... ok
+test fla::native_gradient_tests::visible_xfl_keeps_gradient_stops_without_polygon_grid ... ok
+test fla::styled_format_tests::custom_resolution_fps_and_width_stops_survive_native_and_svg_exports ... ok
+test fla::styled_format_tests::invalid_width_profiles_are_rejected_before_rendering ... ok
+test fla::tests::native_fla_roundtrip_geometry_layers_and_frames ... ok
+test fla::tests::native_preview_accepts_only_tiny_edge_rounding ... ok
+test fla::tests::skips_unavailable_symbols_and_reports_them ... ok
+test fla::tests::quadratic_curve_and_hex_coordinates ... ok
+test fla::tests::visible_xfl_keeps_scenes_and_nested_layer_folders ... ok
+test fla::vector_format_tests::native_fla_preserves_editable_beziers_fills_holes_and_offstage_points ... ok
+test fla::vector_format_tests::standard_xfl_without_native_metadata_keeps_fill_holes_and_strokes ... ok
+test fla_zip::recovery_reuses_unchanged_entries_and_writes_a_self_contained_zip ... ok
+test fla_zip::tests::archive_round_trip_and_corruption ... ok
+test fla_zip::tests::inflated_entry_cannot_exceed_its_declared_length ... ok
+test design::icon_tests::header_icon_loads_and_reuses_texture_across_frames ... ok
+test fla::vector_format_tests::stale_native_metadata_does_not_hide_external_xml_edits_or_unsupported_content ... ok
+test folder_groups::tests::changing_static_transform_never_rescans_timeline_frames ... ok
+test folder_groups::tests::canvas_group_drag_moves_or_scales_once_without_creating_keys ... ok
+test folder_groups::tests::crossing_tween_split_and_relocation_keep_the_sampled_animation ... ok
+test folder_groups::tests::nested_folders_compose_and_ungroup_keeps_the_stage_unchanged ... ok
+test folder_groups::tests::folder_composition_round_trips_native_and_fla_with_separate_layers ... ok
+test folder_groups::tests::render_folder_workspace_preview ... ignored, Manual UI render for folder composition
+test folder_groups::tests::nested_time_move_cannot_silently_hide_content_outside_parent ... ok
+test folder_groups::tests::old_folder_json_keeps_identity_and_locked_split_is_atomic ... ok
+test folder_groups::tests::static_folder_transform_changes_preview_and_export_without_touching_keys_or_geometry ... ok
+test folder_groups::tests::splitting_and_moving_preserves_every_frame_and_can_be_undone ... ok
+test frame_clipboard::tests::copying_ping_pong_frames_preserves_the_return_leg ... ok
+test folder_groups::tests::timeline_folder_block_drag_moves_the_group_with_preview ... ok
+test frame_clipboard::tests::copying_between_transformed_folders_preserves_stage_position ... ok
+test frame_clipboard::tests::native_timeline_clipboard_events_keep_the_canvas_clipboard_behavior ... ok
+test frame_clipboard::tests::pasting_into_a_tween_preserves_its_appearance_outside_the_range ... ok
+test frame_clipboard::tests::frames_cross_document_tabs_keep_exposures_blank_keys_and_existing_art ... ok
+test frame_clipboard::tests::rejected_paste_is_atomic_and_extending_does_not_extend_animation_clips ... ok
+test frame_clipboard::tests::symbols_images_and_same_id_conflicts_are_imported_without_overwriting ... ok
+test frame_clipboard::tests::project_rigs_remain_self_contained_editable_and_visually_identical ... ok
+test geometry_ops::tests::offset_and_expand_keep_original_and_gradient_channels ... ok
+test gpu_composition::gpu_composition_preserves_layer_order_alpha_and_effect_order ... ignored, requires a GPU; deferred padded layer blending and inline effects
+test gpu_gaussian::gpu_gaussian_matches_cpu ... ignored, requires a GPU; full precision Gaussian parity including image borders
+test gpu_lens::benchmark_gpu_lens_parity ... ignored, manual compute benchmark requiring a compatible GPU adapter
+test geometry_jobs::tests::executor_rejects_unbounded_work_and_survives_a_failed_job ... ok
+test gpu_lens::gpu_compositor_uses_an_independent_device ... ignored, requires GPU; compositor must not share the UI device
+test gpu_light::benchmark_camera_lighting_reuse ... ignored, manual sequential camera preview benchmark with production project
+test gpu_light::benchmark_gpu_project_lighting ... ignored, manual end-to-end GPU lighting benchmark with optional production project
+test gpu_light::benchmark_gpu_scene_throughput ... ignored, manual release throughput benchmark: uncached sequential compositing, not frame-cache playback
+test gpu_present::tests::resident_presentation_matches_reference_without_readback ... ignored, requires GPU; tests direct presentation on gamma and sRGB targets without scene readback
+test gpu_scene::gpu_resident_scene_graph_matches_the_reference ... ignored, requires a GPU; complete device-resident scene parity
+test frame_workflow::exposure_cadence_and_batch_transform_keep_held_cels_and_undo ... ok
+test helper_process::tests::output_capture_rejects_excess_without_growing_the_buffer ... ok
+test image_sequence::tests::filenames_sort_numerically_without_integer_overflow ... ok
+test image_sequence::tests::sequence_creates_exposures_embeds_media_and_undoes_once ... ok
+test history_tests::undo_redo_restore_geometry_after_shared_snapshot_edits ... ok
+test inspector::ux_tests::color_swap_exchanges_both_colors_and_none_states ... ok
+test inspector::ux_tests::document_settings_preserve_art_and_undo_dimensions_and_fps ... ok
+test inspector::ux_tests::timeline_duration_resizes_all_layers_and_undo_recovers_trimmed_art ... ok
+test interaction_ux_tests::bending_path_at_any_interior_point_keeps_endpoints_and_timing ... ok
+test interaction_ux_tests::canvas_path_can_be_bent_directly_and_undone_without_changing_endpoint_artwork ... ok
+test helper_process::tests::overdue_helper_is_stopped_without_waiting_for_its_script ... ok
+test interaction_ux_tests::direct_timing_is_monotone_and_handles_control_start_and_end_speed ... ok
+test interaction_ux_tests::click_picks_five_pixel_filled_brush_with_screen_margin_at_different_zooms ... ok
+test interaction_ux_tests::character_tools_float_above_the_view_grid ... ok
+test interaction_ux_tests::dragging_timing_graph_shapes_the_actual_curve ... ok
+test interaction_ux_tests::ffmpeg_prompt_needs_consent_and_can_be_postponed_without_network ... ok
+test interaction_ux_tests::folder_color_picker_remains_open_and_applies_color ... ok
+test interaction_ux_tests::first_tween_diamond_drag_relocates_the_complete_span_from_frame_zero ... ok
+test interaction_ux_tests::frame_move_preserves_motion_span_and_rejects_inverted_keys_or_locked_layers ... ok
+test interaction_ux_tests::moving_on_an_exposure_does_not_create_motion_or_keys ... ok
+test interaction_ux_tests::retiming_last_key_extends_holds_without_blank_keys ... ok
+test interaction_ux_tests::export_quality_maximum_button_sets_100_without_starting_export_or_download ... ok
+test interaction_ux_tests::retiming_reloaded_exposure_preserves_keys ... ok
+test interaction_ux_tests::scene_manager_opens_below_scene_button_and_closes_outside ... ok
+test interaction_ux_tests::scene_hand_drag_reorders_over_other_handles_and_undo_preserves_active_scene ... ok
+test interaction_ux_tests::selecting_translucent_art_keeps_paint_opaque_without_changing_art ... ok
+test interaction_ux_tests::layer_name_context_menu_has_actions_and_rename_targets_that_layer ... ok
+test interaction_ux_tests::timing_velocity_is_continuous_at_a_shaped_point_near_a_flat_section ... ok
+test keyboard_edit::tests::a_release_outside_the_canvas_ends_the_old_nudge_undo_group ... ok
+test keyboard_edit::tests::arrow_keys_in_a_text_field_do_not_move_selected_artwork ... ok
+test exposure_resize::workspace_regression::exposure_edge_wins_over_frame_body_drag_in_the_full_timeline ... ok
+test keyboard_edit::tests::arrow_movement_follows_the_screen_when_view_is_rotated ... ok
+test depth::tests::idle_workspace_does_not_invalidate_a_running_preview ... ok
+test interaction_ux_tests::selected_bone_pose_keys_drag_together_through_the_timeline_ui ... ok
+test keyboard_edit::tests::arrows_in_shift_trace_do_not_modify_the_original_artwork ... ok
+test keyboard_edit::tests::nudging_multiple_selected_shapes_preserves_the_unselected_shape ... ok
+test light::tests::bevel_normals_interpolate_between_surface_grid_samples ... ok
+test light::tests::directional_light_reverses_the_lit_edge_when_turned ... ok
+test light::tests::bevel_variants_share_coverage_and_retain_recent_surfaces ... ok
+test light::tests::gpu_lights_match_cpu_with_relief_masks_and_gobos ... ignored, requires a compute GPU, compares all light kinds with CPU
+test light::tests::gpu_resident_light_chain_matches_cpu ... ignored, requires a GPU; resident light chain and CPU fallback parity
+test light::tests::gpu_scene_masks_guides_and_shadows_match_the_reference ... ignored, requires a GPU; native frame graph with camera, guide, masks and projected shadows
+test light::tests::gpu_surface_preserves_the_relief_field ... ignored, requires a GPU; distance-transform relief parity across alpha and bevel sizes
+test light::tests::fully_opaque_artwork_has_no_bevel_at_camera_crop ... ok
+test light::tests::keyed_light_easing_follows_moved_key_and_roundtrips ... ok
+test interaction_ux_tests::shift_drag_retimes_keys_without_shifting_other_keys_and_undoes_once ... ok
+test light::tests::light_keys_can_be_moved_and_removed_without_overwriting_another_pose ... ok
+test keyboard_edit::tests::arrows_after_canvas_click_use_document_pixels_and_undo_a_held_gesture_once ... ok
+test light::tests::lighting_preset_retargets_and_scales_for_another_document ... ok
+test light::tests::crossing_half_coverage_does_not_make_the_bevel_jump ... ok
+test light::tests::projected_occluders_follow_the_light_and_keep_old_shadows_compatible ... ok
+test light::tests::relief_cache_reuses_alpha_only_normals_and_rejects_changed_coverage ... ok
+test light::tests::new_light_handles_capture_drag_over_the_canvas ... ok
+test light::tests::light_mask_moves_with_symbol_and_does_not_change_unmasked_artwork ... ok
+test light::tests::selected_receiver_leaves_background_unlit_and_casts_on_named_floor ... ok
+test light::tests::spot_limits_illumination_to_the_cone_and_rim_shadow_preserves_alpha ... ok
+test light::tests::keyed_point_light_moves_and_only_lights_artwork_under_its_track ... ok
+test light::value_channel_regressions::legacy_light_settings_are_unchanged_without_absolute_channels ... ok
+test linked_fill::filled_brush_silhouettes_can_bound_a_linked_region ... ok
+test linked_fill::copied_boundary_ids_do_not_collide_with_originals ... ok
+test linked_fill::tests::a_stroke_added_to_a_linked_fill_survives_boundary_updates ... ok
+test linked_fill::tests::bezier_outline_changes_rebuild_bucket_geometry ... ok
+test linked_fill::tests::group_transform_preserves_link_and_dependent_fill_style ... ok
+test light::tests::scene_mask_brush_can_paint_and_subtract_on_a_vector_receiver ... ok
+test linked_fill::tests::linked_bucket_follows_multiple_outlines_and_round_trips ... ok
+test lip::regeneration_tests::phrase_regeneration_retains_manual_keys_outside_keys_and_exit_pose ... ok
+test linked_fill::tests::open_or_deleted_boundary_keeps_last_valid_fill_and_can_recover ... ok
+test lip::tests::automatic_mapping_prefers_drawn_poses_and_keeps_vowels_distinct ... ok
+test lip::source_navigation_tests::character_source_finds_drawn_view_and_correct_pose_block ... ok
+test lip::tests::manual_lip_sync_speech_pose_distribution ... ignored, manual speech sample, requires LIBRETOON_TEST_VOICE pointing to a WAV file
+test lip::source_navigation_tests::source_navigation_opens_active_pose_and_returns_to_scene_frame ... ok
+test lip::tests::nested_mouth_channel_resolves_only_for_its_character_instance ... ok
+test lip::tests::trimmed_wav_analysis_emits_keys_at_scene_frames ... ok
+test lip::tests::shared_symbol_mouths_keep_independent_keys_and_roundtrip ... ok
+test loading::tests::background_reader_delivers_latest_request_and_reports_errors ... ok
+test manual_visuals::bucket_preview_visual_qa ... ignored, headless bucket preview QA; use isolated LOCALAPPDATA
+test manual_visuals::generate_manual_visuals ... ignored, writes headless documentation images and tutorial projects; run alone with isolated LOCALAPPDATA
+test manual_visuals::node_editor_visual_qa ... ignored, headless node editor visual QA; use isolated LOCALAPPDATA
+test manual_visuals::stroke_gradient_visual_qa ... ignored, headless stroke gradient visual QA; use isolated LOCALAPPDATA
+test media::tests::deleting_last_clip_removes_its_track_and_undo_restores_it ... ok
+test media::tests::final_video_sample_preserves_native_resolution ... ignored, requires configured FFmpeg
+test mannequin::gizmo_tests::edge_on_rings_still_drag_and_escape_restores_the_pose ... ok
+test media::tests::imported_bitmap_survives_native_serialization_and_renders_in_export ... ok
+test media::tests::media_decodes_video_and_builds_audio_mix ... ignored, requires configured FFmpeg
+test media::tests::native_audio_slice_starts_at_the_requested_frame_without_copying_the_mix ... ok
+test media::tests::native_wav_preview_uses_clip_offset_and_scene_position ... ok
+test media::tests::library_media_delete_is_undoable_and_protects_instances ... ok
+test mannequin::gizmo_tests::each_axis_rotates_at_the_joint_preserves_lengths_and_undoes_as_one_gesture ... ok
+test media::tests::replacing_library_audio_preserves_clip_timing_and_is_undoable ... ok
+test media::tests::storyboard_import_places_sound_in_empty_lane_at_import_playhead ... ok
+test media::tests::storyboard_audio_drag_moves_between_lanes_and_undo_keeps_empty_lanes ... ok
+test media::tests::track_header_opens_delete_action_with_right_click ... ok
+test media::tests::storyboard_audio_stays_global_and_does_not_extend_panels ... ok
+test native_archive::tests::classic_zip_still_reads_and_duplicate_or_truncated_resources_fail ... ok
+test media::view_snap_regressions::dragging_video_snaps_its_edge_without_needing_a_decoder ... ok
+test native_archive::tests::failed_stream_writes_report_io_errors_without_publishing ... ok
+test memory::tests::history_budget_counts_shared_geometry_once_and_retains_recent_edit ... ok
+test native_project::tests::benchmark_dbgt_storage ... ignored, manual archive benchmark with a production project fixture
+test native_archive::tests::zip64_streaming_roundtrip_and_checksum_validation ... ok
+test native_project::tests::compact_cels_share_equal_drawings_separated_by_different_exposures ... ok
+test native_archive::tests::zip64_offsets_above_four_gib_do_not_truncate ... ok
+test native_project::tests::native_open_refuses_unknown_versions_and_missing_document ... ok
+test native_project::tests::legacy_fla_migrates_to_native_without_xfl_preview ... ok
+test node_edit::tests::automatic_nodes_follow_neighbors_without_changing_other_node_positions ... ok
+test light::tests::round_rim_has_continuous_intensity_across_the_lit_arc ... ok
+test node_edit::tests::connecting_reversed_endpoints_preserves_curves_and_exact_width_stops ... ok
+test node_edit::tests::deleting_a_run_preserves_endpoints_without_overshooting_straight_art ... ok
+test node_edit::tests::insertion_preserves_every_point_of_the_original_cubic_and_its_width_profile ... ok
+test node_edit::tests::modes_link_handles_or_break_them_and_persist_natively ... ok
+test node_edit::tests::numeric_node_transform_uses_evaluated_tween_and_undoes_once ... ok
+test node_edit::tests::opening_and_reclosing_a_filled_path_preserves_shape_and_holes ... ok
+test node_edit::tests::simplify_reduces_a_dense_closed_contour_and_keeps_native_style ... ok
+test object_align::tests::alignment_visual_qa ... ignored, headless object alignment UI visual QA
+test object_align::tests::aligns_left_and_top_preserving_geometry_size_and_undo ... ok
+test documents::gallery_example_has_a_valid_preview_and_widescreen_fills_its_card ... ok
+test exporter::tests::camera_pan_moves_the_lit_artwork_without_relighting_its_silhouette ... ok
+test object_workflow::tests::appearance_changes_resolved_colors_and_gradients_without_touching_source ... ok
+test object_workflow::tests::appearance_interpolates_in_both_tween_types_and_reset_restores_palette_color ... ok
+test object_align::tests::distributes_centers_without_changing_endpoint_objects ... ok
+test object_workflow::tests::invalid_appearance_and_transform_are_rejected ... ok
+test object_align::tests::stage_and_last_selected_references_are_explicit_and_locked_objects_stay_put ... ok
+test object_workflow::tests::merge_mode_unions_matching_fills_but_respects_protected_objects ... ok
+test object_workflow::tests::object_workflow_visual_qa ... ignored, headless object appearance and drawing mode visual QA
+test object_workflow::tests::object_drawing_keeps_both_overlapping_shapes_and_survives_native_save ... ok
+test object_workflow::tests::transforms_keep_absolute_scale_after_reselection_serialization_and_repeated_edits ... ok
+test node_edit::tests::canceled_preview_does_not_change_art_or_history ... ok
+test object_workflow::tests::protected_and_grouped_objects_do_not_select_touching_neighbors ... ok
+test ordering::tests::stable_order_moves_selected_groups_and_preserves_other_objects ... ok
+test oval::tests::legacy_ellipses_are_recognized_but_rectangles_are_not ... ok
+test object_workflow::tests::merge_different_colors_cuts_only_unprotected_art_and_undo_restores_it ... ok
+test oval::tests::oval_parameters_survive_native_data_and_affine_transforms ... ok
+test oval::tests::oval_visual_qa ... ignored, headless oval primitive UI visual QA
+test oval::tests::oval_sectors_rings_and_wrapped_angles_have_expected_fill ... ok
+test paint::bucket_edge_regressions::seven_pixel_rectangle_uses_a_closed_join_at_the_first_corner ... ok
+test paint::fringe_regressions::benchmark_tip_antialiasing ... ignored, manual release benchmark
+test paint::bucket_edge_regressions::bucket_render_vertices_do_not_expand_outside_the_fill_face ... ok
+test oval::tests::oval_inspector_edits_group_undo_and_preserve_both_channels ... ok
+test ordering::evaluated_order_tests::reordering_an_inbetween_keeps_evaluated_geometry_and_undo ... ok
+test paint::fringe_regressions::cusps_stay_bounded_with_holes_reversed_winding_and_dpi_scaling ... ok
+test paint::stroke_gradient_tests::changing_gradient_and_width_reuses_only_compatible_geometry ... ok
+test paint::tests::concave_fills_and_holes_tessellate_and_cache_survives_color_change ... ok
+test palette::tests::drawing_reuses_swatches_and_edits_both_channels ... ok
+test palette::tests::main_palette_changes_roundtrip_per_preset_and_document ... ok
+test paint::tip_regressions::tapered_render_vertices_stay_within_the_actual_ink_boundary ... ok
+test picking::tests::picking_reuses_geometry_but_never_returns_a_changed_path ... ok
+test paint::stroke_gradient_tests::stroke_gradient_renders_in_viewport_and_export_with_width_profile_and_alpha ... ok
+test post::tests::adjustment_easing_uses_the_outgoing_key_curve_and_roundtrips ... ok
+test paint::fringe_regressions::curved_width_edits_and_exported_fill_silhouettes_have_no_render_spikes ... ok
+test post::tests::bezier_curves_preserve_legacy_points_and_apply_handles_to_pixels ... ok
+test post::tests::fx_band_edges_trim_and_body_moves_keys_with_the_band ... ok
+test post::tests::gpu_native_effects_match_the_reference ... ignored, requires a GPU; all post-processing effects without intermediate readback
+test post::tests::gpu_post_chain_matches_cpu ... ignored, requires a compute GPU; post-processing image parity and timings
+test post::tests::gpu_spatial_effects_match_cpu ... ignored, requires a GPU; complete spatial effects against the CPU renderer
+test light::tests::large_masked_light_matches_independent_small_row_bands ... ok
+test post::tests::outline_extends_alpha_and_inner_shadow_stays_inside ... ok
+test post::tests::zero_strength_adjustments_skip_image_cache_without_changing_pixels ... ok
+test preset_file::tests::presets_are_validated_before_publication ... ok
+test post::tests::outline_targets_artwork_over_an_opaque_background ... ok
+test pressure::tests::pressure_curve_is_monotone_bounded_and_mouse_is_unchanged ... ok
+test post::tests::adjustment_roundtrips_and_only_affects_layers_below_it ... ok
+test post::tests::fx_band_limits_rendering_and_interpolates_across_a_split ... ok
+test property_channels::tests::absolute_position_and_opacity_survive_native_roundtrip_without_baking_source ... ok
+test property_channels::tests::channels_storyboard_visual_qa ... ignored, headless storyboard and property curves review
+test property_channels::tests::interpolation_and_validation ... ok
+test post::effect_cache_matches_uncached_render_after_parameter_and_input_changes ... ok
+test property_channels::tests::rig_channels_keep_endpoint_values_and_repeat_cycles ... ok
+test property_edit::tests::repeated_property_updates_undo_once_and_escape_restores_history ... ok
+test quick_copy::tests::copying_a_partial_selection_does_not_cut_the_source ... ok
+test quick_copy::tests::quick_copy_keeps_symbol_resources_and_rebinds_instance_identity ... ok
+test raster::tests::alpha_lock_preserves_transparency_and_never_allocates_empty_tiles ... ok
+test raster::tests::custom_tip_roundtrips_in_presets_and_keeps_its_aspect_ratio ... ok
+test raster::tests::delayed_and_missing_pen_packets_do_not_leave_full_size_dabs ... ok
+test project_save::tests::saving_preserves_external_edits_and_creates_numbered_versions ... ok
+test raster::tests::softness_changes_dab_coverage_and_eraser_preserves_rgb ... ok
+test native_project::tests::repeated_cels_compress_losslessly_and_legacy_archives_still_open ... ok
+test examples::tests::shipped_examples_remain_editable_and_animate_after_save ... ok
+test property_edit::tests::dragging_scale_on_an_untracked_first_frame_is_linear_and_undoes_once ... ok
+test project_save::policy_tests::concurrent_writer_is_refused_and_opt_in_retention_keeps_latest_versions ... ok
+test recovery::tests::discard_removes_published_and_queued_recovery_before_shutdown ... ok
+test rectangle::tests::independent_radii_clamp_without_crossing_and_preserve_style ... ok
+test rectangle::tests::old_rectangles_are_editable_but_arbitrary_paths_are_not_inferred ... ok
+test raster::tests::raster_mouse_tap_and_inverted_pen_eraser_work_through_canvas ... ok
+test recovery::tests::write_failures_are_reported ... ok
+test rectangle::tests::primitive_survives_affine_transforms_and_manual_nodes_detach_safely ... ok
+test rectangle::tests::rounded_rectangle_visual_qa ... ignored, headless rounded rectangle UI visual QA
+test recovery::tests::closing_flushes_latest_snapshot_and_preserves_previous_state ... ok
+test rectangle::tests::visual_corners_follow_mirrored_axes_and_creation_drag_direction ... ok
+test reftool::tests::eyedropper_uses_original_pixels_at_any_display_size_and_opaque_visible_color ... ok
+test reftool::tests::invalid_layout_duplicate_ids_and_bad_image_are_rejected ... ok
+test reftool::tests::embedded_images_and_window_layout_survive_json_and_fla ... ok
+test project_save::tests::consecutive_saves_use_published_metadata_and_recreate_a_missing_target ... ok
+test render_profile::benchmarks::benchmark_native_storage ... ignored, manual release storage benchmark; writes only isolated target/qa files
+test render_profile::benchmarks::benchmark_production_scenes ... ignored, manual release end-to-end benchmark; optionally set LIBRETOON_BENCH_PROJECT
+test rig::diagnostic_tests::weight_diagnostics_report_invalid_references_without_repairing_artwork ... ok
+test reftool::tests::stale_worker_and_failed_replacement_do_not_overwrite_reference ... ok
+test recovery::tests::closing_flushes_recovery_for_each_open_project ... ok
+test rig_tests::character_turn_channels_compose_with_bone_keys_and_round_trip ... ok
+test rig_tests::adaptive_vector_deformation_tracks_continuous_field_without_rasterization ... ok
+test rig_tests::fk_inherits_rotation_and_ik_reaches_goal ... ok
+test rectangle::tests::radius_edit_moves_fill_and_stroke_together_roundtrips_and_undoes_once ... ok
+test rig_tests::bone_crossing_multiple_symbols_binds_both_and_shares_weights ... ok
+test documents::night_train_example_opens_with_an_animated_preview ... ok
+test reftool::tests::reference_window_draws_and_eyedropper_samples_without_editing_artwork ... ok
+test rig_tests::detaching_discards_weights_without_reweighting_other_bones_and_ignores_stale_data ... ok
+test rig_tests::malformed_hierarchy_weights_and_pin_data_are_rejected ... ok
+test rig_tests::folder_split_relocation_preserves_rigged_poses_and_source_key_editing ... ok
+test rig_tests::nested_independent_symbol_uses_root_clock_instead_of_parent_loop ... ok
+test rig_tests::pace_handles_change_bone_rotation_and_scale_timing_without_endpoint_drift ... ok
+test reftool::tests::floating_window_drag_is_persisted_and_close_is_undoable ... ok
+test rig_tests::grouping_an_animated_rig_keeps_the_current_pose_in_nested_symbol ... ok
+test rig_tests::library_moves_reorders_colors_and_rejects_folder_cycles ... ok
+test rig_tests::puppet_pins_interpolate_exactly_without_mutating_vector_source ... ok
+test raster::tests::stroke_clips_nondestructively_and_round_trips_with_undo ... ok
+test rig_tests::pointer_gestures_create_pose_and_move_puppet_pins ... ok
+test rig_tests::skin_weights_blend_continuously_and_leave_unweighted_points_in_place ... ok
+test rig_tests::rig_survives_nested_editing_scene_switch_and_tab_switch ... ok
+test rig_tests::symbols_begin_with_one_frame_and_extend_held_art_for_rigging ... ok
+test native_project::tests::large_projects_store_repeated_exposures_once_and_open_losslessly ... ok
+test rig_tests::weight_paint_changes_only_the_selected_bone ... ok
+test rig_tests::timeline_cell_actions_edit_the_clicked_layer_even_with_bones_selected_and_undo ... ok
+test rig_tests::library_symbol_drop_inserts_at_the_canvas_pointer ... ok
+test rig_ui::audit_gesture_tests::switching_tools_and_history_discard_pending_rig_gestures ... ok
+test rig_tests::weight_paint_respects_locked_and_hidden_instances ... ok
+test rig_tests::transformed_bound_instance_keeps_pins_and_weight_paint_in_world_space ... ok
+test sequencer::layer_selection_tests::toggles_individual_layers_and_extends_in_visible_row_order ... ok
+test rig_tests::library_thumbnail_can_select_and_drag_a_symbol ... ok
+test rig_tests::weights_paint_remove_smooth_and_undo_keep_sources_shared ... ok
+test sequencer::layer_selection_tests::folder_label_drop_reorders_nested_layers_as_one_block_and_can_be_undone ... ok
+test sequencer::special_track_tests::moving_special_track_keys_preserves_values_and_protects_occupied_frames ... ok
+test shape_mask::shape_mask_visual_qa ... ignored, headless shape mask UI visual QA
+test sequencer::special_track_tests::moving_selected_bone_keys_keeps_spacing_and_rejects_collisions_atomically ... ok
+test shape_mask::tests::inverted_mask_clips_textures_without_destroying_their_basis ... ok
+test shared::tests::benchmark_snapshots ... ignored, manual release benchmark
+test shared::tests::legacy_json_schema_is_unchanged ... ok
+test rig_tests::native_fla_roundtrip_keeps_rig_and_bakes_visible_projection ... ok
+test shortcuts::document_command_tests::document_defaults_preserve_custom_bindings_and_cleared_keys ... ok
+test shortcuts::document_command_tests::save_and_save_as_use_exact_modifiers ... ok
+test shape_mask::tests::masks_reveal_hide_disable_and_preserve_source_with_one_undo ... ok
+test shape_mask::shape_mask_interpolates_and_does_not_modify_target_geometry ... ok
+test shape_mask::tests::mask_keys_move_independently_and_native_metadata_roundtrips ... ok
+test shortcuts::tests::bracket_shortcuts_reorder_selection_and_shift_reaches_the_ends ... ok
+test rig_tests::selecting_bones_and_pins_without_dragging_does_not_edit_or_key ... ok
+test shortcuts::tests::custom_actions_use_exact_event_modifiers_and_do_not_steal_claimed_redo_aliases ... ok
+test shortcuts::tests::new_order_defaults_migrate_without_overwriting_custom_keys_or_later_clears ... ok
+test shortcuts::tests::old_preferences_keep_tool_bindings_and_gain_actions_without_reassigning_tools ... ok
+test shortcuts::tests::newer_actions_can_be_bound_and_persisted_independently ... ok
+test startup::shader_probe::startup_backend_compiles_post_shader ... ignored, requires GPU; compile current post shader using the Windows startup backend
+test shortcuts::tests::history_restoration_ends_transactions_and_new_edits_clear_redo ... ok
+test storage::tests::duplicate_cleanup_keeps_symbol_scene_and_held_cel_references ... ok
+test storyboard::tests::invalid_panel_edits_are_rejected_without_mutating_the_document ... ok
+test startup::tests::windows_does_not_probe_vulkan_unless_explicitly_requested ... ok
+test storyboard::tests::legacy_unscened_note_is_restored_to_the_first_panel ... ok
+test shortcuts::tests::undo_and_both_standard_redo_shortcuts_move_in_opposite_directions ... ok
+test shortcuts::tests::command_search_accepts_bucket_workflow_terms ... ok
+test storyboard::tests::legacy_annotations_migrate_and_clearing_does_not_restore_them ... ok
+test storyboard::tests::panel_durations_clone_independence_and_undo ... ok
+test storyboard::tests::manage_scenes_order_and_names_sync_without_losing_sketches ... ok
+test storyboard::tests::panel_annotations_survive_cloning_and_native_save ... ok
+test storyboard::tests::scene_outline_colors_and_empty_audio_lanes_survive_native_save ... ok
+test storyboard::tests::storyboard_edition_visual_qa ... ignored, Storyboard Edition headless visual QA
+test storyboard::tests::storyboard_export_has_panel_timing_and_sound ... ignored, requires FFmpeg; encoded animatic video and soundtrack
+test sequencer::layer_selection_tests::exposure_sheet_keyboard_moves_and_extends_the_timeline_selection ... ok
+test storyboard_pdf::tests::storyboard_pdf_visual_qa ... ignored, renders native storyboard PDF for Poppler layout and Unicode verification
+test storyboard_pdf::tests::unsaved_workspace_pdf_export ... ignored, end-to-end PDF export from an edited, unsaved storyboard workspace
+test shared::tests::snapshots_share_geometry_and_isolate_edits ... ok
+test storyboard::tests::short_animation_never_gets_extended_by_storyboard ... ok
+test storyboard_timeline::tests::shot_edges_keep_duration_valid ... ok
+test storyboard_pdf::tests::cancelled_pdf_preserves_existing_file ... ok
+test studio::chrome_tests::keyboard_preferences_visual_qa ... ignored, headless keyboard preferences visual QA
+test storyboard_timeline::tests::shots_move_between_scenes_without_losing_identity ... ok
+test storyboard::tests::sketches_do_not_change_animation_and_save_correctly_while_editing ... ok
+test studio::tests::custom_tool_shortcuts_keep_modifiers_and_defaults_are_english ... ok
+test storyboard_pdf::tests::edited_workspace_snapshot_uses_current_layers_before_saving ... ok
+test studio::tests::clipboard_and_mirror_are_undoable ... ok
+test studio::tests::stage_mask_respects_rotation_and_does_not_change_the_document ... ok
+test studio::chrome_tests::custom_caption_buttons_send_native_window_commands ... ok
+test studio::tests::tone_preserves_alpha_and_direction ... ok
+test studio::tests::symmetry_preserves_nodes_and_width_profile ... ok
+test spatial::tests::queries_match_brute_force_and_keep_original_order ... ok
+test studio_tests::airbrush_soft_edge_and_graphite_grain_are_deterministic ... ok
+test studio::tests::shading_clips_to_fills_preserves_contours_and_undo ... ok
+test studio_tests::cut_and_paste_vector_and_symbol_to_another_layer ... ok
+test studio::tests::guides_drag_from_rulers_and_can_be_removed_without_drawing ... ok
+test studio_tests::document_switch_preserves_art_history_view_and_symbol_context ... ok
+test studio_tests::mannequin_pose_keeps_lengths_when_joint_rotates_and_all_presets_validate ... ok
+test studio_tests::inspecting_transform_does_not_modify_thin_strokes_on_later_frames ... ok
+test studio_tests::locked_reference_layer_cannot_receive_text_or_paste ... ok
+test studio_tests::real_pressure_changes_the_saved_width_profile_and_mouse_stays_constant ... ok
+test studio_tests::render_studio_review_images ... ignored, manual UI review; writes PPM images to LIBRETOON_PREVIEWS
+test rig_tests::rig_tools_and_library_render_in_headless_ui ... ok
+test studio_tests::rounded_rectangle_keeps_real_editable_curves_and_roundtrips ... ok
+test studio_tests::sketch_and_mannequin_are_saved_but_never_exported_even_in_symbols ... ok
+test studio_tests::switch_object_folder_uses_the_keyed_child_and_survives_save ... ok
+test studio_tests::recovered_documents_are_lazy_and_home_stays_selected ... ok
+test sequencer::viewport_input_tests::slider_zooms_middle_drag_pans_and_wheel_scrolls_below_fixed_ruler ... ok
+test studio_v2_tests::benchmark_3d_mannequin_projection ... ignored, manual CPU render benchmark; no GPU or real input latency
+test storyboard_timeline::tests::many_panels_only_paint_visible_shots ... ok
+test studio_v2_tests::camera_timeline_keys_ripple_frames_roll_and_split_without_gaps ... ok
+test studio_v2_tests::mannequin_rotates_in_3d_preserves_lengths_and_loads_legacy_data ... ok
+test studio_tests::editable_text_preserves_content_spacing_gradient_and_transform_without_font_on_reload ... ok
+test studio_tests::horizontal_wheel_reaches_documents_beyond_the_visible_tabs ... ok
+test studio_v2_tests::symbol_context_conversion_still_draws_the_stage_on_the_conversion_frame ... ok
+test studio_tests::startup_always_uses_home_and_many_documents_are_scrollable ... ok
+test studio_tests::tool_properties_and_reference_canvas_render_without_panics ... ok
+test svg_import::stroke_gradient_tests::svg_stroke_gradients_stay_editable_and_keep_opacity ... ok
+test svg_import::tests::compound_holes_and_linked_inkscape_gradients_render ... ok
+test svg_import::tests::svg_curves_transforms_opacity_and_arcs_remain_editable_after_save ... ok
+test svg_import::tests::svg_import_rejects_entities_and_preserves_undo ... ok
+test studio_tests::preferences_render_from_home ... ok
+test tablet::native::tests::virtual_and_overflowing_devices_are_rejected ... ok
+test svg_use::tests::local_instances_keep_inherited_colors_and_transform_and_reject_cycles ... ok
+test tools_editor::add_stroke_tests::locked_shapes_cannot_gain_a_stroke ... ok
+test tools_editor::add_stroke_tests::missing_stroke_visual_qa ... ignored, headless added stroke UI QA
+test tools_editor::add_stroke_tests::adding_stroke_preserves_fill_gradient_primitive_and_existing_outlines_and_undoes_once ... ok
+test tools_editor::auto_key_tests::automatic_paint_key_preserves_previous_exposure_and_next_key_and_undo ... ok
+test tools_editor::auto_key_tests::disabled_auto_key_keeps_existing_exposure_editing_and_empty_strokes_do_nothing ... ok
+test studio_v2_tests::text_wraps_to_box_width_and_empty_boxes_roundtrip ... ok
+test tween_edit::tests::entire_motion_and_shape_tweens_move_from_frame_zero_and_undo_once ... ok
+test tween_edit::tests::moving_adjacent_tween_retains_the_shared_boundary_drawing ... ok
+test update_install::tests::bundle_and_deb_updates_target_the_existing_location ... ok
+test update_install::tests::development_copy_is_not_a_portable_install ... ok
+test typography::font_discovery_tests::nested_system_font_folders_and_collections_are_discovered_without_duplicate_paths ... ok
+test update_install::tests::failed_atomic_replacement_restores_the_original_path ... ok
+test update_install::tests::inno_setup_receives_dos_or_unc_paths_instead_of_verbatim_paths ... ok
+test update_install::tests::installed_and_portable_windows_copies_are_detected_in_place ... ok
+test update_install::tests::keeps_package_format_and_does_not_mix_installer_and_portable ... ok
+test update_install::tests::failed_portable_overlay_restores_files_already_replaced ... ok
+test studio_tests::laptop_toolbar_keeps_color_controls_visible_and_preserves_category_order ... ok
+test update_install::tests::dirty_documents_prevent_closing_or_starting_a_helper ... ok
+test update_install::tests::traversal_and_duplicate_zip_paths_are_rejected_before_writing ... ok
+test updater::tests::compares_numeric_stable_versions_and_rejects_prerelease_tags ... ok
+test updater::tests::invalid_tags_cannot_report_up_to_date ... ok
+test update_install::tests::portable_overlay_preserves_unrelated_files_and_old_payload ... ok
+test updater::tests::public_prereleases_are_found_and_drafts_are_excluded ... ok
+test updater::tests::valid_newer_and_current_releases_are_distinguished ... ok
+test update_install::tests::rollback_restores_files_if_a_later_replacement_fails ... ok
+test update_install::tests::real_windows_archive_extraction_handles_spaces_quotes_and_unicode ... ok
+test ux::tests::conflict_probe_preserves_bindings_until_explicit_replacement ... ok
+test studio_v2_tests::text_edit_checks_the_target_layer_and_3d_orbit_uses_real_pointer_input ... ok
+test ux::tests::manager_recovers_hidden_panel_and_storyboard_actions_explain_context ... ok
+test ux::tests::export_failure_is_persistent_and_identical_failures_are_reported_again ... ok
+test ux::visual_qa::priority_ux_visual_qa ... ignored, Headless UI snapshots with isolated preferences
+test vector::tests::benchmark_vector_fit_and_partial_fill ... ignored, manual release benchmark
+test vector::tests::classic_brush_is_fill_geometry_and_vector_brush_keeps_centerline ... ok
+test studio_tests::timeline_and_properties_resize_with_pointer_drags ... ok
+test ux::tests::command_search_arrow_navigation_and_enter_use_the_highlighted_result ... ok
+test vector::tests::fitted_brush_has_continuous_tangents_and_fewer_editable_nodes ... ok
+test vector::tests::selecting_middle_of_fill_leaves_real_hole_and_conserves_area ... ok
+test vector::tests::transforming_curves_moves_anchors_handles_and_holes_without_flattening ... ok
+test studio_v2_tests::text_boxes_can_be_drawn_typed_reopened_and_saved ... ok
+test vector_trim::fill_tests::fill_trim_visual_qa ... ignored, headless fill-region trim visual QA
+test vector_trim::fill_tests::closed_face_hover_is_reused_and_locked_or_exterior_regions_do_nothing ... ok
+test vector_trim::fill_tests::alt_pointer_click_uses_fill_mode_without_enabling_the_checkbox ... ok
+test vector_trim::fill_tests::removes_fill_only_cutters_without_hairlines_and_ignores_other_layers ... ok
+test studio_v2_tests::new_project_configuration_precedes_creation_and_cancel_preserves_document ... ok
+test vector_trim::fill_tests::removes_nested_fill_from_all_overlapping_shapes_but_keeps_both_outlines ... ok
+test vector_trim::tests::locked_target_cannot_be_trimmed ... ok
+test vector_trim::tests::curved_trim_retains_bezier_handles_and_variable_width ... ok
+test studio_v2_tests::camera_boundary_drag_transfers_frames_between_adjacent_cuts_and_undo_restores_them ... ok
+test view_options::tests::dense_grid_rendering_is_bounded_and_does_not_modify_artwork ... ok
+test vector_trim::tests::trimming_one_crossing_segment_keeps_the_other_lines_and_undo ... ok
+test voice_recording::tests::capture_downmix_is_bounded_and_wav_is_importable ... ok
+test view_options::tests::grid_and_stage_axes_snap_separately_and_preferences_roundtrip ... ok
+test view_options::tests::object_snapping_excludes_selection_and_aligns_visible_bounds ... ok
+test view_options::tests::snapping_is_opt_in_zoom_independent_and_alt_can_bypass_it ... ok
+test width::more_tests::benchmark_variable_width_and_bucket ... ignored, manual release benchmark
+test width::more_tests::cutting_preserves_the_original_width_distribution ... ok
+test width::more_tests::variable_width_closed_outline_keeps_its_interior_empty ... ok
+test width::tests::presets_and_custom_profile_are_valid_and_interpolate ... ok
+test workspace::performance_tests::timeline_only_visits_visible_cells_at_any_scroll_offset ... ok
+test vector_trim::tests::filled_shape_retains_fill_when_only_its_stroke_is_trimmed ... ok
+test width::tests::tapered_ink_has_less_area_and_keeps_the_centerline_editable ... ok
+test workspace::object_selection_tests::ranges_follow_folder_display_order_in_both_directions ... ok
+test voice_recording::tests::voice_take_extends_animatic_and_undo_restores_all_tracks ... ok
+test xfl::bitmap_tests::embedded_animate_bitmap_becomes_a_positioned_media_instance ... ok
+test vector::tests::cutting_cubic_preserves_control_handles_and_exact_curve_pieces ... ok
+test ux::tests::layout_reset_clears_the_scoped_panel_sizes ... ok
+test ux::tests::opening_fill_picker_preserves_transparency ... ok
+test workspace::shortcut_regressions::shift_w_uses_key_event_modifiers_even_after_shift_was_released ... ok
+test workspace::timeline_ui_tests::large_timeline_keeps_paint_work_bounded_by_viewport ... ok
+test appearance_tests::viewport_remains_usable_across_laptop_sizes_and_display_scales ... ok
+test ux::tests::compact_layout_recovers_canvas_without_modifying_document ... ok
+test audit_regressions::audit_20261123_regressions::native_project_roundtrips_more_than_256_mib ... ok
+test appearance_tests::all_themes_and_asian_locales_render_without_changing_artwork ... ok
+
+test result: ok. 615 passed; 0 failed; 70 ignored; 0 measured; 0 filtered out; finished in 8.71s
+

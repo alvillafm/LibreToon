@@ -250,7 +250,6 @@ pub(crate) const FIXED: &[(&str, &[Hint])] = &[
                 "Arrows / Shift + arrows",
                 "Move selection by 1 / 10 document pixels",
             ),
-            ("{cmd} + S", "Save project"),
             ("{cmd} + K", "Find a command…"),
             ("{cmd} + C / X / V", "Copy / Cut / Paste"),
             ("{cmd} + A", "Select all artwork or anchors (active tool)"),

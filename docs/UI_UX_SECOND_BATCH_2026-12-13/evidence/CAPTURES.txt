@@ -1,0 +1,17 @@
+warning: hard linking files in the incremental compilation cache failed. copying files instead. consider moving the cache directory to a file system which supports hard linking in session dir `\\?\C:\Users\alvar\Documents\Codex\2026-10-29\hol\outputs\LibreToon\target\debug\incremental\libretoon-3hr1zl9sslcl4\s-hp1ihqibq9-1e97l6e-working`
+
+warning: `libretoon` (bin "libretoon" test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.14s
+     Running unittests src\main.rs (target\debug\deps\libretoon-991bf09d36db4c54.exe)
+
+running 1 test
+test ux::visual_qa::second_ux_visual_qa ... recent-colors: logical [1366.0 768.0], scale 1, canvas [[76.0 146.0] - [1017.7 508.0]]
+library-filter: logical [1366.0 768.0], scale 1, canvas [[76.0 146.0] - [1017.7 508.0]]
+merge-mode: logical [1366.0 768.0], scale 1, canvas [[76.0 146.0] - [1017.7 508.0]]
+ring-thickness: logical [1366.0 768.0], scale 1, canvas [[76.0 146.0] - [1017.7 508.0]]
+mask-context: logical [1366.0 768.0], scale 1, canvas [[76.0 146.0] - [1017.7 508.0]]
+mask-compact: logical [910.7 512.0], scale 1, canvas [[76.0 146.0] - [634.7 359.0]]
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 690 filtered out; finished in 16.33s
+

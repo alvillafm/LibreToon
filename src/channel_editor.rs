@@ -16,13 +16,15 @@ pub(crate) fn show(ui: &mut egui::Ui, c: &mut Channel, playhead: usize) -> bool 
             (Interpolation::Bezier, "Bezier"),
         ] {
             changed |= ui
-                .selectable_value(&mut c.interpolation, mode, label)
+                .selectable_value(&mut c.interpolation, mode, crate::i18n::tr(label))
                 .changed();
         }
-        changed |= ui.checkbox(&mut c.cycle, "Cycle").changed();
+        changed |= ui
+            .checkbox(&mut c.cycle, crate::i18n::tr("Cycle"))
+            .changed();
     });
     ui.horizontal_wrapped(|ui| {
-        if ui.button("Copy keys").clicked() {
+        if ui.button(crate::i18n::tr("Copy keys")).clicked() {
             let mut keys: Vec<Key> = selected
                 .iter()
                 .filter_map(|i| c.keys.get(*i))
@@ -31,7 +33,7 @@ pub(crate) fn show(ui: &mut egui::Ui, c: &mut Channel, playhead: usize) -> bool 
             keys.sort_by_key(|k| k.frame);
             ui.data_mut(|d| d.insert_temp(egui::Id::unique("channel-key-clipboard"), keys));
         }
-        if ui.button("Paste at playhead").clicked()
+        if ui.button(crate::i18n::tr("Paste at playhead")).clicked()
             && let Some(mut keys) =
                 ui.data(|d| d.get_temp::<Vec<Key>>(egui::Id::unique("channel-key-clipboard")))
         {
@@ -50,7 +52,7 @@ pub(crate) fn show(ui: &mut egui::Ui, c: &mut Channel, playhead: usize) -> bool 
         let mut scale = ui
             .data(|d| d.get_temp::<f32>(id.with("time-scale")))
             .unwrap_or(100.);
-        ui.label("Time %");
+        ui.label(crate::i18n::tr("Time %"));
         ui.add(
             egui::DragValue::new(&mut scale)
                 .range(1.0..=10000.0)
@@ -58,7 +60,10 @@ pub(crate) fn show(ui: &mut egui::Ui, c: &mut Channel, playhead: usize) -> bool 
         );
         ui.data_mut(|d| d.insert_temp(id.with("time-scale"), scale));
         if ui
-            .add_enabled(selected.len() > 1, egui::Button::new("Scale selected time"))
+            .add_enabled(
+                selected.len() > 1,
+                egui::Button::new(crate::i18n::tr("Scale selected time")),
+            )
             .clicked()
             && let Some(keys) = scale_time(&c.keys, &selected, scale / 100.)
         {
@@ -67,12 +72,12 @@ pub(crate) fn show(ui: &mut egui::Ui, c: &mut Channel, playhead: usize) -> bool 
         }
         if let Some(&i) = selected.first() {
             changed |= ui
-                .checkbox(&mut c.keys[i].linked, "Link tangents")
+                .checkbox(&mut c.keys[i].linked, crate::i18n::tr("Link tangents"))
                 .changed();
         }
     });
     if c.keys.is_empty() {
-        ui.label("No keys. Add a key at the playhead.");
+        ui.label(crate::i18n::tr("No keys. Add a key at the playhead."));
         return changed;
     }
     let min = c.keys.iter().map(|k| k.value).fold(f32::INFINITY, f32::min);
@@ -123,13 +128,13 @@ pub(crate) fn show(ui: &mut egui::Ui, c: &mut Channel, playhead: usize) -> bool 
         )
     };
     let pen = ui.painter().with_clip_rect(rect);
-    pen.rect_filled(rect, 4., egui::Color32::from_gray(28));
+    pen.rect_filled(rect, 4., ui.visuals().extreme_bg_color);
     for n in 0..=4 {
         let y = rect.top() + 14. + (rect.height() - 28.) * n as f32 / 4.;
         pen.hline(
             rect.x_range(),
             y,
-            egui::Stroke::new(0.5, egui::Color32::from_gray(60)),
+            egui::Stroke::new(0.5, crate::themes::line()),
         );
         pen.text(
             Pos2::new(rect.left() + 4., y),
@@ -289,7 +294,11 @@ pub(crate) fn show(ui: &mut egui::Ui, c: &mut Channel, playhead: usize) -> bool 
                                 .add(egui::DragValue::new(&mut c.keys[i].outgoing).speed(0.01))
                                 .changed();
                         }
-                        if ui.small_button("×").on_hover_text("Delete key").clicked() {
+                        if ui
+                            .small_button("×")
+                            .on_hover_text(crate::i18n::tr("Delete key"))
+                            .clicked()
+                        {
                             remove = Some(i);
                         }
                     });

@@ -473,14 +473,16 @@ impl Editor {
         if let Some(receiver) = &self.studio.export_job {
             match receiver.try_recv() {
                 Ok(result) => {
-                    self.status = match result {
+                    self.status = match &result {
                         Ok(p) => format!("{} {}", tr("Exportado:"), p.display()),
-                        Err(e) => e,
+                        Err(e) => e.clone(),
                     };
+                    self.studio.export_result = Some(result);
                     self.studio.export_job = None;
                 }
                 Err(std::sync::mpsc::TryRecvError::Disconnected) => {
                     self.status = tr("La exportación se interrumpió").into();
+                    self.studio.export_result = Some(Err(self.status.clone()));
                     self.studio.export_job = None;
                 }
                 _ => {}
@@ -495,6 +497,19 @@ impl Editor {
                     let value = self.studio.export_progress.load(Ordering::Relaxed) as f32 / 1000.;
                     let done = self.studio.export_batch_index.load(Ordering::Relaxed);
                     let total = self.studio.export_batch_total;
+                    if let Some(path) = self.studio.export_outputs.get(done) {
+                        ui.add(egui::Label::new(path.display().to_string()).wrap());
+                    }
+                    ui.label(tr(if self.studio.export_cancel.load(Ordering::Relaxed) {
+                        "Cancelling export…"
+                    } else if value >= 0.99 {
+                        "Finalizing output…"
+                    } else {
+                        "Rendering and writing output…"
+                    }));
+                    if let Some(started) = self.studio.export_started {
+                        ui.weak(format!("{:.1} s", started.elapsed().as_secs_f32()));
+                    }
                     if total > 1 {
                         ui.label(format!(
                             "{} {}/{}",
@@ -835,6 +850,9 @@ impl Editor {
                         self.studio.export = Some(s);
                         return;
                     }
+                    self.studio.export_outputs =
+                        jobs.iter().map(|(_, path)| path.clone()).collect();
+                    self.studio.export_started = Some(std::time::Instant::now());
                     let single = self.studio.export_batch == ExportBatch::Range;
                     let current = crate::animation::movie_offset(&doc, self.frame);
                     let ffmpeg = ffmpeg_path(&self.studio.prefs.ffmpeg);
@@ -846,6 +864,7 @@ impl Editor {
                     let progress = self.studio.export_progress.clone();
                     let cancel = self.studio.export_cancel.clone();
                     let (tx, rx) = std::sync::mpsc::channel();
+                    self.studio.export_result = None;
                     self.studio.export_job = Some(rx);
                     let gpu = self.depth.gpu_context();
                     std::thread::spawn(move || {

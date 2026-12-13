@@ -127,6 +127,9 @@ impl Editor {
     }
 
     pub(crate) fn track_vector_color(&mut self, color: [u8; 4]) -> Option<u64> {
+        if !self.studio.prefs.recent_colors.contains(&color) {
+            self.remember_recent_color(color);
+        }
         if color[3] == 0 {
             return None;
         }
@@ -320,6 +323,18 @@ impl Editor {
                 if !in_scene && selected.is_some() {
                     ui.small(tr("Return to the scene to edit linked colors."));
                 }
+                crate::design::category(ui, "Recent colors");
+                let recent: Vec<_> = self
+                    .studio
+                    .prefs
+                    .recent_colors
+                    .iter()
+                    .map(|&c| (None, hex(c), c))
+                    .collect();
+                if recent.is_empty() {
+                    ui.small(tr("Colors you use appear here across layers."));
+                }
+                grid(ui, "recent", &recent, current, &mut actions, false);
                 crate::design::category(ui, "MAIN PALETTE");
                 let preset = &mut preset_index;
                 egui::ComboBox::from_id_salt("color-preset")
@@ -860,6 +875,48 @@ fn preset_colors(preset: usize) -> [[u8; 4]; 64] {
         };
         [channel(16), channel(8), channel(0), 255]
     })
+}
+
+/// Most-recent-first, bounded and deduplicated; colors use the existing premultiplied palette format.
+pub(crate) fn normalize_recent(colors: &mut Vec<[u8; 4]>) {
+    let mut seen = std::collections::HashSet::new();
+    colors.retain(|c| c[3] != 0 && seen.insert(*c));
+    colors.truncate(32);
+}
+impl Editor {
+    pub(crate) fn remember_recent_color(&mut self, color: [u8; 4]) {
+        if color[3] == 0 || self.studio.prefs.recent_colors.first() == Some(&color) {
+            return;
+        }
+        let colors = &mut self.studio.prefs.recent_colors;
+        colors.retain(|c| *c != color);
+        colors.insert(0, color);
+        colors.truncate(32);
+        self.studio.recent_dirty = true;
+    }
+    pub(crate) fn recent_colors_tick(&mut self, ctx: &egui::Context) {
+        if ctx.input(|i| i.pointer.primary_down()) || ctx.egui_wants_keyboard_input() {
+            return;
+        }
+        if let Some(color) = self.studio.recent_pending.take() {
+            self.remember_recent_color(color);
+        }
+        let current = [self.fill_color, self.color];
+        if let Some(previous) = self.studio.recent_observed {
+            for (old, color) in previous.into_iter().zip(current) {
+                if old != color {
+                    self.remember_recent_color(color.to_array());
+                }
+            }
+        }
+        self.studio.recent_observed = Some(current);
+        if self.studio.recent_dirty {
+            self.studio.recent_dirty = false;
+            if let Err(error) = self.studio.save() {
+                self.status = error;
+            }
+        }
+    }
 }
 
 #[cfg(test)]

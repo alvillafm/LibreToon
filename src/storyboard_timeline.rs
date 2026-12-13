@@ -101,15 +101,15 @@ impl Editor {
         let mut fit = false;
         let mut focus_panel = None;
         let mut edit_note = None;
-        egui::Panel::bottom("storyboard-timeline-v2").default_size(400.).min_size(250.).max_size((ui.available_height()*0.65).max(250.)).resizable(true).show(ui,|ui|{
-            ui.horizontal_wrapped(|ui|{
-                return_to_animation=button(ui,Icon::Film,"Return to animation","Return to the finished animation",false,true).clicked();
+        let minimum = if ui.available_height() < 330. {
+            90.
+        } else {
+            135.
+        };
+        egui::Panel::bottom("storyboard-timeline-v2").default_size(crate::ux::timeline_height(ui.available_height(), true)).min_size(minimum).max_size((ui.available_height()-180.).clamp(minimum,700.)).resizable(true).show(ui,|ui|{
+            egui::ScrollArea::horizontal().id_salt("storyboard-transport-scroll").show(ui,|ui|{ ui.horizontal(|ui|{
+                return_to_animation=button(ui,Icon::Film,if ui.available_width()<700. {""} else {"Return to animation"},"Return to the finished animation",false,true).clicked();
                 if button(ui,if self.playing{Icon::Pause}else{Icon::Play},if self.playing{"Pause"}else{"Play Animatic"},"Preview panels and audio",self.playing,self.storyboard.recording.is_none()).clicked(){self.storyboard_play();}
-                if button(ui,Icon::Export,"Export Animatic Video","Export the animatic with audio",false,self.storyboard.recording.is_none()).clicked(){self.open_export(false);}
-                if button(ui,Icon::DocumentSettings,"Export Storyboard PDF","Export all panels, durations and notes as a PDF",false,self.storyboard.recording.is_none()).clicked(){self.export_storyboard_pdf(ui.ctx());}
-                ui.separator();
-                if button(ui,Icon::Audio,"Import","Import audio clips",false,true).clicked(){self.import_media(ui.ctx());}
-                if button(ui,Icon::LayerAdd,"Audio track","Add an empty audio track",false,self.doc.extras.media.tracks.len()<100).clicked(){self.add_storyboard_audio_track();}
                 let recording=self.storyboard.recording.is_some();
                 if button(ui,if recording{Icon::Stop}else{Icon::Microphone},if recording{"Stop recording"}else{"Record"},"Record the default microphone from the playhead. Stop to insert the take.",recording,true).clicked(){
                     self.toggle_storyboard_recording(ui.ctx());
@@ -119,8 +119,12 @@ impl Editor {
                     ui.add(egui::ProgressBar::new(f32::from_bits(r.peak.load(std::sync::atomic::Ordering::Relaxed))).desired_width(70.)).on_hover_text(&r.device);
                     ui.ctx().request_repaint_after(std::time::Duration::from_millis(30));
                 }
-            });
-            ui.horizontal_wrapped(|ui|{
+                if ui.available_width() < 500. {
+                    ui.menu_button(crate::i18n::tr("Export"), |ui| { self.storyboard_export_buttons(ui); });
+                    ui.menu_button(crate::i18n::tr("Audio"), |ui| { self.storyboard_audio_buttons(ui); });
+                } else { self.storyboard_export_buttons(ui); self.storyboard_audio_buttons(ui); }
+            }); });
+            egui::ScrollArea::horizontal().id_salt("storyboard-properties-scroll").show(ui,|ui|{ ui.horizontal(|ui|{
                 new_scene=button(ui,Icon::Plus,"Scene","Add a scene",false,names.len()<100).clicked();
                 egui::ComboBox::from_id_salt("storyboard-scene").width(110.).selected_text(names.iter().find(|(id,_)|*id==scene).map_or("Scene",|(_,s)|s.as_str())).show_ui(ui,|ui|{for(id,name)in &names{if ui.selectable_value(&mut scene,*id,name).changed(){self.storyboard.selected_scene=Some(scene);}}});
                 let mut title=names.iter().find(|(id,_)|*id==scene).map(|(_,s)|s.clone()).unwrap_or_default();
@@ -138,8 +142,8 @@ impl Editor {
                 fit=button(ui,Icon::Fit,"","Fit all panels and audio",false,true).clicked();
                 ui.add(egui::Slider::new(&mut self.storyboard.zoom,0.1..=32.).logarithmic(true).show_value(false).text("Zoom"));
                 ui.label(format!("{} / {} · {:.2}s",self.frame+1,total,total as f32/self.doc.fps.max(1) as f32));
-            });
-            let label_width=150.;let available=ui.available_width();
+            }); });
+            let label_width=if ui.available_width()<650. {100.} else {150.};let available=ui.available_width();
             if fit{self.storyboard.zoom=((available-label_width-16.)/extent as f32).clamp(0.1,32.);self.storyboard.scroll=0.;}
             let zoom=self.storyboard.zoom;
             // Pan at the viewport edge while dragging shots or audio, even beyond the last visible shot.
@@ -148,7 +152,7 @@ impl Editor {
                 let step=if area.contains(p)&&p.x>area.right()-28.{14.}else if area.contains(p)&&p.x<area.left()+28.{-14.}else{0.};
                 if step!=0.{self.storyboard.scroll=(self.storyboard.scroll+step).max(0.);ui.ctx().request_repaint();}
             }
-            let scroll=egui::ScrollArea::both().id_salt("animatic-shared-timeline").auto_shrink([false,false]).horizontal_scroll_offset(self.storyboard.scroll).scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysVisible).show(ui,|ui|{
+            let scroll=egui::ScrollArea::both().id_salt("animatic-shared-timeline").min_scrolled_height(0.).auto_shrink([false,false]).horizontal_scroll_offset(self.storyboard.scroll).scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysVisible).show(ui,|ui|{
                 let width=(label_width+extent as f32*zoom+80.).max(available);
                 let (ruler,response)=ui.allocate_exact_size(Vec2::new(width,22.),Sense::click_and_drag());
                 let x0=ruler.left()+label_width;let clip=ui.clip_rect();

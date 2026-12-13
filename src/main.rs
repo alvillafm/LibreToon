@@ -115,6 +115,7 @@ mod tween_edit;
 mod typography;
 mod update_install;
 mod updater;
+mod ux;
 mod vector;
 mod vector_trim;
 mod view_options;
@@ -458,14 +459,6 @@ impl eframe::App for Editor {
             self.status =
                 crate::i18n::message("No se pudo recuperar sesión: {error}", &[("error", error)]);
         }
-        if !self.hub.home
-            && !self.studio.preferences_open
-            && self.document_settings.is_none()
-            && self.studio.export.is_none()
-            && ctx.input(|i| i.modifiers.command && i.key_pressed(egui::Key::S))
-        {
-            self.save_project(false);
-        }
         self.action_shortcuts(&ctx);
         self.poll_lip_analysis();
         self.space_playback(&ctx);
@@ -544,6 +537,7 @@ impl eframe::App for Editor {
                     self.canvas_ui(ui);
                 });
         }
+        self.recent_colors_tick(&ctx);
         self.reference_windows(&ctx);
         self.annotation_dialog(&ctx);
         self.lip_session_ui(&ctx);

@@ -314,6 +314,20 @@ impl crate::Editor {
     }
 
     pub(crate) fn fill_outline_link_ui(&mut self, ui: &mut eframe::egui::Ui) {
+        let linked = self
+            .canvas
+            .selected
+            .iter()
+            .filter_map(|&(l, m)| self.doc.layers.get(l)?.frames.get(self.frame)?.get(m))
+            .filter(|m| m.style.fill_boundary.is_some())
+            .count();
+        if linked > 0 {
+            ui.small(format!(
+                "{} · {}",
+                crate::i18n::tr("Fill linked to outline"),
+                linked
+            ));
+        }
         if self.selected_fill_outline().is_some()
             && crate::design::button(
                 ui,

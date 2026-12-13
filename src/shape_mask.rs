@@ -166,6 +166,18 @@ impl Editor {
             self.recover();
         }
         let editing = source == self.layer;
+        if let Some(target) = target {
+            ui.label(format!(
+                "{} · {}",
+                crate::i18n::tr("Artwork"),
+                self.doc.layers[target].name
+            ));
+        }
+        ui.small(format!(
+            "{} · {}",
+            crate::i18n::tr("Mask source"),
+            self.doc.layers[source].name
+        ));
         if !editing {
             if crate::design::button(ui, crate::design::Icon::Mask, "Edit mask", "", false, true)
                 .clicked()
@@ -223,7 +235,7 @@ impl Editor {
             if crate::design::button(
                 ui,
                 crate::design::Icon::Pen,
-                "Draw new mask",
+                "Replace mask drawing",
                 "Replace the current mask drawing with a new path",
                 false,
                 !locked,

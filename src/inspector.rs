@@ -267,6 +267,7 @@ impl Editor {
     }
 
     pub(crate) fn apply_picker_color(&mut self, color: Color32, fill: bool) {
+        self.studio.recent_pending = Some(color.to_array());
         if fill {
             self.fill_color = color;
             self.fill_enabled = true;
@@ -281,7 +282,8 @@ impl Editor {
 
     pub fn properties_ui(&mut self, ui: &mut egui::Ui) {
         egui::ScrollArea::vertical().show(ui, |ui| {
-            ui.add_space(10.);
+            ui.add_space(6.);
+            self.inspector_context_ui(ui);
             if self.doc.layers[self.layer].options.light.is_some() {
                 self.light_properties(ui);
                 return;
@@ -328,6 +330,8 @@ impl Editor {
                 self.mannequin_properties(ui);
                 return;
             }
+            let editing_selection = !self.canvas.selected.is_empty() && matches!(self.tool, Tool::Select | Tool::Object | Tool::Transform | Tool::Lasso | Tool::PolygonSelect | Tool::Wand | Tool::Width | Tool::Node);
+            if editing_selection { self.advanced_properties(ui); }
             self.shape_mask_properties(ui);
             self.drawing_mode_ui(ui);
             self.drawing_options(ui);
@@ -343,7 +347,7 @@ impl Editor {
             self.local_group_ui(ui);
             self.appearance_ui(ui);
             self.property_channels_button(ui);
-            self.advanced_properties(ui);
+            if !editing_selection { self.advanced_properties(ui); }
             if self.canvas.selected.first().is_some_and(|&(l, m)| {
                 self.doc.layers[l].frames[self.frame][m]
                     .style
@@ -397,15 +401,13 @@ impl Editor {
             ) {
                 ui.horizontal(|ui| {
                     ui.checkbox(&mut self.fill_enabled, crate::i18n::tr("Relleno"));
-                    if ui.color_edit_button_srgba(&mut self.fill_color).clicked() {
-                        self.fill_color = self.fill_color.to_opaque();
-                    }
+                    let response = ui.color_edit_button_srgba(&mut self.fill_color);
+                    #[cfg(test)] ui.data_mut(|d| d.insert_temp(egui::Id::unique("test-fill-picker"), response.rect));
+                    let _ = response;
                 });
                 ui.horizontal(|ui| {
                     ui.checkbox(&mut self.stroke_enabled, crate::i18n::tr("Contorno"));
-                    if ui.color_edit_button_srgba(&mut self.color).clicked() {
-                        self.color = self.color.to_opaque();
-                    }
+                    ui.color_edit_button_srgba(&mut self.color);
                 });
                 ui.add_space(8.);
             }

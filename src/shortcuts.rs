@@ -47,6 +47,13 @@ pub enum Action {
     AddStoryboardAudio,
     RecordStoryboardVoice,
     ExportStoryboardPdf,
+    NewProject,
+    OpenProject,
+    SaveProject,
+    SaveProjectAs,
+    ExportVideo,
+    CloseProject,
+    ResetLayout,
 }
 // Append new entries: preferences from older versions keep their action indices.
 pub const ACTIONS: &[Action] = &[
@@ -94,6 +101,13 @@ pub const ACTIONS: &[Action] = &[
     Action::AddStoryboardAudio,
     Action::RecordStoryboardVoice,
     Action::ExportStoryboardPdf,
+    Action::NewProject,
+    Action::OpenProject,
+    Action::SaveProject,
+    Action::SaveProjectAs,
+    Action::ExportVideo,
+    Action::CloseProject,
+    Action::ResetLayout,
 ];
 impl Action {
     pub fn name(self) -> &'static str {
@@ -142,6 +156,13 @@ impl Action {
             Self::AddStoryboardAudio => "Add storyboard audio track",
             Self::RecordStoryboardVoice => "Record / Stop storyboard voice-over",
             Self::ExportStoryboardPdf => "Export Storyboard PDF",
+            Self::NewProject => "Nuevo",
+            Self::OpenProject => "Abrir proyecto…",
+            Self::SaveProject => "Guardar",
+            Self::SaveProjectAs => "Guardar como…",
+            Self::ExportVideo => "Export video…",
+            Self::CloseProject => "Close project",
+            Self::ResetLayout => "Reset workspace layout",
         }
     }
     pub fn icon(self) -> Icon {
@@ -190,6 +211,13 @@ impl Action {
             Self::AddStoryboardAudio => Icon::LayerAdd,
             Self::RecordStoryboardVoice => Icon::Microphone,
             Self::ExportStoryboardPdf => Icon::DocumentSettings,
+            Self::NewProject => Icon::New,
+            Self::OpenProject => Icon::Open,
+            Self::SaveProject => Icon::Save,
+            Self::SaveProjectAs => Icon::SaveAs,
+            Self::ExportVideo => Icon::Export,
+            Self::CloseProject => Icon::Close,
+            Self::ResetLayout => Icon::Fit,
         }
     }
 }
@@ -211,6 +239,12 @@ pub fn defaults() -> Vec<Binding> {
     };
     for (index, action) in ACTIONS.iter().enumerate() {
         match action {
+            Action::NewProject => bindings[index] = command("N", false),
+            Action::OpenProject => bindings[index] = command("O", false),
+            Action::SaveProject => bindings[index] = command("S", false),
+            Action::SaveProjectAs => bindings[index] = command("S", true),
+            Action::ExportVideo => bindings[index] = command("E", true),
+            Action::CloseProject => bindings[index] = command("W", false),
             Action::FitCanvas => bindings[index] = command("0", false),
             Action::ToggleSidebar => bindings[index] = command("P", true),
             Action::Front => bindings[index] = command("]", true),
@@ -230,7 +264,31 @@ fn canonical_key(key: egui::Key, shift: bool) -> egui::Key {
     }
 }
 pub(crate) fn migrate_defaults(prefs: &mut crate::studio::Preferences) {
+    if prefs.shortcut_defaults_version >= 3 {
+        return;
+    }
+    let next = defaults();
+    for (i, action) in ACTIONS.iter().enumerate() {
+        if matches!(
+            action,
+            Action::NewProject
+                | Action::OpenProject
+                | Action::SaveProject
+                | Action::SaveProjectAs
+                | Action::ExportVideo
+                | Action::CloseProject
+        ) && prefs.actions.get(i).is_some_and(|b| b.key.is_empty())
+            && !prefs
+                .bindings
+                .iter()
+                .chain(&prefs.actions)
+                .any(|b| b.same_chord(&next[i]))
+        {
+            prefs.actions[i] = next[i].clone();
+        }
+    }
     if prefs.shortcut_defaults_version >= 2 {
+        prefs.shortcut_defaults_version = 3;
         return;
     }
     let previous_version = prefs.shortcut_defaults_version;
@@ -270,7 +328,7 @@ pub(crate) fn migrate_defaults(prefs: &mut crate::studio::Preferences) {
             prefs.bindings[index] = binding;
         }
     }
-    prefs.shortcut_defaults_version = 2;
+    prefs.shortcut_defaults_version = 3;
 }
 impl Binding {
     pub(crate) fn same_chord(&self, other: &Self) -> bool {
@@ -341,6 +399,7 @@ impl Editor {
             && ctx.input_mut(|input| input.consume_key(egui::Modifiers::COMMAND, egui::Key::K))
         {
             self.studio.command_search = Some(String::new());
+            self.studio.command_cursor = 0;
             ctx.memory_mut(|memory| memory.request_focus(id));
         }
         let Some(mut query) = self.studio.command_search.take() else {
@@ -352,6 +411,8 @@ impl Editor {
             ui.set_width(380.);
             ui.heading(tr("Find a command…"));
             let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
+            let down = ui.input(|i| i.key_pressed(egui::Key::ArrowDown));
+            let up = ui.input(|i| i.key_pressed(egui::Key::ArrowUp));
             cancel = ui.input(|i| i.key_pressed(egui::Key::Escape));
             let input = ui.add(
                 egui::TextEdit::singleline(&mut query)
@@ -359,11 +420,14 @@ impl Editor {
                     .desired_width(f32::INFINITY)
                     .hint_text(tr("Buscar herramienta o acción…")),
             );
+            if input.changed() {
+                self.studio.command_cursor = 0;
+            }
             if query.is_empty() && !input.has_focus() && !input.lost_focus() {
                 input.request_focus();
             }
             let query = query.to_lowercase();
-            let mut rows = TOOLS
+            let rows = TOOLS
                 .iter()
                 .copied()
                 .zip(&self.studio.prefs.bindings)
@@ -399,22 +463,52 @@ impl Editor {
                         .split_whitespace()
                         .all(|word| searchable.contains(word))
                 })
-                .peekable();
-            if let Some((_, _, _, first)) = rows.peek() {
-                if enter {
-                    selected = Some(*first);
+                .collect::<Vec<_>>();
+            if !rows.is_empty() {
+                let mut cursor = self.studio.command_cursor.min(rows.len() - 1);
+                if down {
+                    cursor = (cursor + 1).min(rows.len() - 1);
                 }
+                if up {
+                    cursor = cursor.saturating_sub(1);
+                }
+                self.studio.command_cursor = cursor;
                 egui::ScrollArea::vertical()
                     .max_height(300.)
                     .show(ui, |ui| {
                         egui::Grid::new("command-search-results")
                             .num_columns(2)
                             .show(ui, |ui| {
-                                for (name, icon, shortcut, command) in rows {
-                                    if button(ui, icon, name, "", false, true).clicked() {
+                                for (row, (name, icon, shortcut, command)) in
+                                    rows.into_iter().enumerate()
+                                {
+                                    let reason = match command {
+                                        Command::Action(a) => self.action_unavailable(a),
+                                        Command::Tool(_) => None,
+                                    };
+                                    let response = button(
+                                        ui,
+                                        icon,
+                                        name,
+                                        reason.map(tr).unwrap_or(""),
+                                        row == cursor,
+                                        reason.is_none(),
+                                    );
+                                    if row == cursor
+                                        && (input.changed()
+                                            || ui.input(|i| {
+                                                i.key_pressed(egui::Key::ArrowDown)
+                                                    || i.key_pressed(egui::Key::ArrowUp)
+                                            }))
+                                    {
+                                        response.scroll_to_me(Some(egui::Align::Center));
+                                    }
+                                    if reason.is_none()
+                                        && (response.clicked() || enter && row == cursor)
+                                    {
                                         selected = Some(command);
                                     }
-                                    ui.weak(shortcut);
+                                    ui.weak(reason.map(tr).unwrap_or(&shortcut));
                                     ui.end_row();
                                 }
                             });
@@ -464,15 +558,13 @@ impl Editor {
         !self.redo.is_empty() || self.canvas.can_redo_pen()
     }
     pub(crate) fn action_shortcuts(&mut self, ctx: &egui::Context) {
-        if self.hub.home
-            || self.studio.preferences_open
+        if self.studio.preferences_open
             || self.studio.command_search.is_some()
             || self.studio.export.is_some()
             || self.document_settings.is_some()
             || self.view_options.draft.is_some()
             || self.folder_groups.dialog.is_some()
             || self.animation.picker.is_some()
-            || ctx.egui_wants_keyboard_input()
         {
             return;
         }
@@ -480,10 +572,25 @@ impl Editor {
             .iter()
             .copied()
             .zip(&self.studio.prefs.actions)
-            .find_map(|(a, b)| b.take_pressed(ctx).then_some(a))
+            .find_map(|(a, b)| {
+                (self.action_unavailable(a).is_none()
+                    && (!ctx.egui_wants_keyboard_input()
+                        || b.ctrl
+                            && matches!(
+                                a,
+                                Action::NewProject
+                                    | Action::OpenProject
+                                    | Action::SaveProject
+                                    | Action::SaveProjectAs
+                                    | Action::ExportVideo
+                                    | Action::CloseProject
+                            ))
+                    && b.take_pressed(ctx))
+                .then_some(a)
+            })
             .or_else(|| {
                 redo_alias(&self.studio.prefs)
-                    .filter(|b| b.take_pressed(ctx))
+                    .filter(|b| !ctx.egui_wants_keyboard_input() && b.take_pressed(ctx))
                     .map(|_| Action::Redo)
             });
         if let Some(action) = action {
@@ -510,6 +617,13 @@ impl Editor {
             return;
         }
         match action {
+            Action::NewProject => self.new_document(),
+            Action::OpenProject => self.open(),
+            Action::SaveProject => self.save_project(false),
+            Action::SaveProjectAs => self.save_project(true),
+            Action::ExportVideo => self.open_export(false),
+            Action::CloseProject => self.request_close_project(),
+            Action::ResetLayout => self.reset_workspace_layout(ctx),
             Action::Undo => {
                 if !self.canvas.undo_pen() {
                     self.history(false);
@@ -563,6 +677,7 @@ impl Editor {
             Action::ExposureSheet => self.animation.exposure_sheet ^= true,
             Action::BatchTransform => self.open_batch_transform(),
             Action::AnimationManager => {
+                self.studio.prefs.sidebar_hidden = false;
                 self.clips.open = true;
                 self.studio.palette.open = false;
             }
@@ -944,6 +1059,62 @@ mod tests {
         assert!(prefs.actions[ix(Action::Backward)].key.is_empty());
         let value = serde_json::to_value(&prefs).unwrap();
         let restored: Preferences = serde_json::from_value(value).unwrap();
-        assert_eq!(restored.shortcut_defaults_version, 2);
+        assert_eq!(restored.shortcut_defaults_version, 3);
+    }
+}
+
+#[cfg(test)]
+mod document_command_tests {
+    use super::*;
+    #[test]
+    fn save_and_save_as_use_exact_modifiers() {
+        let defaults = defaults();
+        let binding = |a| &defaults[ACTIONS.iter().position(|v| *v == a).unwrap()];
+        let cmd = egui::Modifiers {
+            command: true,
+            ctrl: true,
+            ..Default::default()
+        };
+        assert!(binding(Action::SaveProject).matches(egui::Key::S, cmd));
+        assert!(
+            !binding(Action::SaveProject)
+                .matches(egui::Key::S, egui::Modifiers { shift: true, ..cmd })
+        );
+        assert!(
+            binding(Action::SaveProjectAs)
+                .matches(egui::Key::S, egui::Modifiers { shift: true, ..cmd })
+        );
+        assert!(!binding(Action::SaveProjectAs).matches(
+            egui::Key::S,
+            egui::Modifiers {
+                alt: true,
+                shift: true,
+                ..cmd
+            }
+        ));
+    }
+    #[test]
+    fn document_defaults_preserve_custom_bindings_and_cleared_keys() {
+        let mut p = crate::studio::Preferences::default();
+        let ix = |a| ACTIONS.iter().position(|v| *v == a).unwrap();
+        p.shortcut_defaults_version = 2;
+        for a in [
+            Action::NewProject,
+            Action::OpenProject,
+            Action::SaveProject,
+            Action::SaveProjectAs,
+            Action::ExportVideo,
+            Action::CloseProject,
+        ] {
+            p.actions[ix(a)] = Binding::new("");
+        }
+        p.bindings[0] = command("N", false);
+        migrate_defaults(&mut p);
+        assert!(p.actions[ix(Action::NewProject)].key.is_empty());
+        assert_eq!(p.bindings[0].key, "N");
+        assert_eq!(p.actions[ix(Action::SaveProject)].key, "S");
+        p.actions[ix(Action::SaveProject)].key.clear();
+        migrate_defaults(&mut p);
+        assert!(p.actions[ix(Action::SaveProject)].key.is_empty());
     }
 }

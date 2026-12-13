@@ -183,6 +183,7 @@ pub struct Preferences {
     pub(crate) effect_presets: Vec<crate::post::Preset>,
     pub(crate) export_presets: Vec<crate::exporter::Preset>,
     pub(crate) favorite_colors: Vec<[u8; 4]>,
+    pub(crate) recent_colors: Vec<[u8; 4]>,
     pub(crate) color_preset: usize,
     layer_colors: [[u8; 3]; 9],
     pub bindings: Vec<Binding>,
@@ -233,6 +234,7 @@ impl Default for Preferences {
             effect_presets: Vec::new(),
             export_presets: Vec::new(),
             favorite_colors: Vec::new(),
+            recent_colors: Vec::new(),
             color_preset: 0,
             layer_colors: LayerColor::ALL.map(|(_, _, _, color)| color),
             bindings: TOOLS
@@ -241,7 +243,7 @@ impl Default for Preferences {
                 .map(|(i, _)| Binding::new(defaults.get(i).copied().unwrap_or("")))
                 .collect(),
             actions: crate::shortcuts::defaults(),
-            shortcut_defaults_version: 2,
+            shortcut_defaults_version: 3,
             dpi: 96.,
             ffmpeg: String::new(),
         }
@@ -252,6 +254,9 @@ pub struct Studio {
     pub preferences_open: bool,
     pub credits_open: bool,
     pub(crate) palette: crate::palette::Panel,
+    pub(crate) recent_observed: Option<[Color32; 2]>,
+    pub(crate) recent_dirty: bool,
+    pub(crate) recent_pending: Option<[u8; 4]>,
     preference_category: usize,
     preference_filter: String,
     pub stage_only: bool,
@@ -271,8 +276,10 @@ pub struct Studio {
     pub strength: f32,
     pub tone_mode: usize,
     capture: Option<usize>,
+    shortcut_conflict: Option<(usize, Binding, String)>,
     shortcut_filter: String,
     pub(crate) command_search: Option<String>,
+    pub(crate) command_cursor: usize,
     pub(crate) brush_preset_name: String,
     held: Option<Instant>,
     brush_menu: bool,
@@ -285,9 +292,11 @@ pub struct Studio {
     pub(crate) export_batch_index: std::sync::Arc<std::sync::atomic::AtomicUsize>,
     pub export_progress: std::sync::Arc<std::sync::atomic::AtomicUsize>,
     pub export_cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
-    notice: String,
-    last_status: String,
-    notice_time: Option<Instant>,
+    pub(crate) notice: String,
+    pub(crate) last_status: String,
+    pub(crate) export_result: Option<Result<PathBuf, String>>,
+    pub(crate) export_outputs: Vec<PathBuf>,
+    pub(crate) export_started: Option<Instant>,
 }
 fn preferences_path() -> PathBuf {
     crate::ffmpeg_setup::data_dir().join("preferences.json")
@@ -313,11 +322,18 @@ impl Studio {
         let defaults = crate::shortcuts::defaults();
         for (index, binding) in defaults.into_iter().enumerate() {
             if index >= prefs.actions.len() {
-                prefs.actions.push(if prefs.shortcut_defaults_version < 2 {
-                    Binding::new("")
-                } else {
-                    binding
-                });
+                let taken = prefs
+                    .bindings
+                    .iter()
+                    .chain(&prefs.actions)
+                    .any(|b| b.same_chord(&binding));
+                prefs
+                    .actions
+                    .push(if prefs.shortcut_defaults_version < 2 || taken {
+                        Binding::new("")
+                    } else {
+                        binding
+                    });
             }
         }
         prefs.actions.truncate(crate::shortcuts::ACTIONS.len());
@@ -331,6 +347,7 @@ impl Studio {
         prefs.preview_cache_mib = prefs.preview_cache_mib.clamp(128, 1024);
         prefs.gpu_cache_mib = prefs.gpu_cache_mib.clamp(32, 2048);
         prefs.history_memory_mib = prefs.history_memory_mib.clamp(32, 4096);
+        crate::palette::normalize_recent(&mut prefs.recent_colors);
         prefs.light_presets.retain(crate::light::Preset::valid);
         prefs.light_presets.truncate(64);
         prefs.effect_presets.retain(crate::post::Preset::valid);
@@ -340,6 +357,9 @@ impl Studio {
             preferences_open: false,
             credits_open: false,
             palette: Default::default(),
+            recent_observed: None,
+            recent_dirty: false,
+            recent_pending: None,
             preference_category: 0,
             preference_filter: String::new(),
             stage_only: false,
@@ -359,8 +379,10 @@ impl Studio {
             strength: 0.2,
             tone_mode: 0,
             capture: None,
+            shortcut_conflict: None,
             shortcut_filter: String::new(),
             command_search: None,
+            command_cursor: 0,
             brush_preset_name: String::new(),
             held: None,
             brush_menu: false,
@@ -375,7 +397,9 @@ impl Studio {
             export_cancel: Default::default(),
             notice: String::new(),
             last_status: String::new(),
-            notice_time: None,
+            export_result: None,
+            export_outputs: Vec::new(),
+            export_started: None,
         }
     }
     pub(crate) fn save(&self) -> Result<(), String> {
@@ -419,6 +443,7 @@ impl Editor {
         } else {
             slot
         };
+        let tool_hint = self.tool_hint(tool);
         let response = crate::design::button(
             ui,
             tool.icon(),
@@ -426,7 +451,7 @@ impl Editor {
             if raster && vector_only {
                 tr("Select a vector layer to use this tool")
             } else {
-                tr(tool.name())
+                &tool_hint
             },
             self.tool == tool,
             !raster || !vector_only,
@@ -1498,28 +1523,37 @@ impl Editor {
                         if !binding.key.is_empty() && reserved(&binding) {
                             self.status = tr("Atajo reservado para una acción del programa").into();
                         } else {
-                            for (j, b) in self
-                                .studio
-                                .prefs
-                                .bindings
-                                .iter_mut()
-                                .chain(self.studio.prefs.actions.iter_mut())
-                                .enumerate()
-                            {
-                                if j != index && b.same_chord(&binding) {
-                                    b.key.clear();
-                                }
-                            }
-                            if index < TOOLS.len() {
-                                self.studio.prefs.bindings[index] = binding;
+                            if let Some(owner) = self.shortcut_conflict_name(index, &binding) {
+                                self.studio.shortcut_conflict = Some((index, binding, owner));
                             } else {
-                                self.studio.prefs.actions[index - TOOLS.len()] = binding;
+                                self.assign_shortcut(index, binding);
+                                save = true;
                             }
-                            save = true;
                         }
                     }
                     self.studio.capture = None;
                 }
+            }
+        }
+        if let Some((index, binding, owner)) = self.studio.shortcut_conflict.clone() {
+            let mut replace = false;
+            let mut cancel = false;
+            let dialog = egui::Modal::new(egui::Id::unique("shortcut-conflict")).show(ctx, |ui| {
+                ui.set_max_width(380.);
+                ui.heading(tr("Shortcut already in use"));
+                ui.label(format!("{} · {}", binding.label(), owner));
+                ui.label(tr("Replace its previous assignment?"));
+                ui.horizontal(|ui| {
+                    replace = ui.button(tr("Replace shortcut")).clicked();
+                    cancel = ui.button(tr("Cancelar")).clicked();
+                });
+            });
+            if replace {
+                self.assign_shortcut(index, binding);
+                save = true;
+            }
+            if replace || cancel || dialog.should_close() {
+                self.studio.shortcut_conflict = None;
             }
         }
         if save {
@@ -1530,10 +1564,14 @@ impl Editor {
             crate::themes::ensure(ctx, self.studio.prefs.theme);
             crate::i18n::ensure_fonts(ctx, self.studio.prefs.locale());
         }
+        if !open {
+            self.studio.shortcut_conflict = None;
+        }
         self.studio.preferences_open = open;
     }
     pub fn notice_ui(&mut self, ctx: &egui::Context) {
         self.import_notice_ui(ctx);
+        self.export_result_ui(ctx);
         if self.studio.last_status.is_empty() {
             self.studio.last_status = self.status.clone();
             return;
@@ -1541,22 +1579,32 @@ impl Editor {
         if self.status != self.studio.last_status {
             self.studio.last_status = self.status.clone();
             self.studio.notice = self.status.clone();
-            self.studio.notice_time = Some(Instant::now());
         }
-        if self
-            .studio
-            .notice_time
-            .is_some_and(|t| t.elapsed() < Duration::from_secs(6))
-        {
+        if !self.studio.notice.is_empty() {
             egui::Area::new(egui::Id::unique("notice"))
                 .anchor(egui::Align2::CENTER_BOTTOM, [0., -14.])
-                .interactable(false)
+                .interactable(true)
                 .show(ctx, |ui| {
                     egui::Frame::popup(ui.style()).show(ui, |ui| {
-                        ui.label(tr(&self.studio.notice));
+                        ui.set_max_width(420.);
+                        ui.horizontal(|ui| {
+                            ui.label(tr("Message"));
+                            if ui.small_button(tr("Copy details")).clicked() {
+                                ctx.copy_text(self.studio.notice.clone());
+                            }
+                            if ui.small_button("×").on_hover_text(tr("Dismiss")).clicked() {
+                                self.studio.notice.clear();
+                            }
+                        });
+                        egui::ScrollArea::vertical().max_height(90.).show(ui, |ui| {
+                            ui.add(
+                                egui::Label::new(tr(&self.studio.notice))
+                                    .wrap()
+                                    .selectable(true),
+                            );
+                        });
                     });
                 });
-            ctx.request_repaint_after(Duration::from_secs(6));
         }
     }
 }
@@ -1565,7 +1613,7 @@ fn reserved(b: &Binding) -> bool {
         || b.key == "Escape"
         || b.key == "Delete"
         || (!b.ctrl && !b.shift && !b.alt && ["F8", "Comma", "Period"].contains(&b.key.as_str()))
-        || (b.ctrl && ["A", "C", "X", "V", "S", "D", "K"].contains(&b.key.as_str()))
+        || (b.ctrl && ["A", "C", "X", "V", "D", "K"].contains(&b.key.as_str()))
         || (!b.ctrl && !b.alt && !b.shift && ["X", "D"].contains(&b.key.as_str()))
 }
 pub fn tone(mut c: [u8; 4], strength: f32, light: bool, mode: usize) -> [u8; 4] {

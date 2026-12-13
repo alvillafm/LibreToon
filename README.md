@@ -40,7 +40,7 @@ Plan shots, draw an animatic and animate from your sketches in the same project.
 - **Classic Brush, Advanced Vector Brush and Raster Brush**, with pressure-sensitive drawing and erasing, including compatible stylus eraser ends.
 - **Vector stabilization and smoothing**, document-pixel stroke widths, variable-width profiles, and an editable pressure-response curve.
 - **Raster brush textures and custom tips:** hardness, opacity, texture strength, PNG/JPEG tip import, alpha lock, and reusable presets with `.ltbrush` import/export.
-- **Parametric ovals** with editable angular sectors and inner radii for half circles, rings and ring segments; **Alt-drag** quick copying of selected objects.
+- **Parametric ovals** with editable angular sectors and ring thickness for half circles, rings and ring segments; **Alt-drag** quick copying of selected objects.
 - **Centered shape drawing** with Alt, proportional centered drawing with Shift+Alt, and touchpad pan/pinch navigation.
 - **Editable rectangle primitives** with linked or independent corner radii; fill and outline follow the same shape before and after saving.
 - **Object alignment and center distribution**, relative to the selection, stage or last selected object. **Alt-click with Vector Trim** removes bounded fill regions while preserving outlines.
@@ -52,8 +52,11 @@ Plan shots, draw an animatic and animate from your sketches in the same project.
 - **RefTool** for floating visual references and color sampling, plus a **poseable 3D mannequin** with joint rotation controls.
 - **Tablet Diagnostics** to inspect pressure, input source and stylus state.
 
-- **Object / Merge drawing modes**, protected local groups without library assets, and non-destructive per-object opacity, brightness and tint.
+- **Object / Merge drawing modes** with a visible viewport selector, protected local groups without library assets, and non-destructive per-object opacity, brightness and tint.
 - **Persistent transform percentages**, Object Selection on G, Ctrl/Cmd+0 to fit the stage and Ctrl/Cmd+Shift+P to hide the right panel.
+- **Adaptive compact workspace** for smaller windows, single-row inspector tabs and a Timeline Tools menu. Restore panel sizes from **View → Reset workspace layout**.
+- **Configurable document shortcuts:** Ctrl/Cmd+N, O, S, Shift+S, Shift+E and W for New, Open, Save, Save As, Export Video and Close. Shortcut conflicts require an explicit replacement; command search supports arrow-key navigation.
+- **Persistent export results** with destination paths, copyable errors and Open File / Open Folder actions. General messages remain available from **View → Last message**.
 
 ### Bézier and vector editing
 
@@ -65,7 +68,7 @@ Plan shots, draw an animatic and animate from your sketches in the same project.
 
 ### Color, gradients and painting
 
-- A dedicated **Color panel** with Fill/Stroke targeting, color picker, eyedropper, editable project palettes, themed palette presets, linked colors and favourites.
+- A dedicated **Color panel** with Fill/Stroke targeting, color picker, eyedropper, editable project palettes, themed palette presets, linked colors, favourites and a shared recent-color history (including opacity).
 - **Linked vector colors** recolor associated artwork when their swatch changes.
 - **Independent fill and stroke opacity**, plus linear/radial gradients for both channels, editable stops and on-canvas gradient placement.
 - Eyedropper modes for sampling a **color** or copying a **style**, including sampling imported images and references.
@@ -126,7 +129,7 @@ Plan shots, draw an animatic and animate from your sketches in the same project.
 - **Multiple scenes and cameras**, camera motion and focus animation, layer depth, parallax and depth of field.
 - Layer folders and composition groups, drawing-order controls, and **Normal, Switch and Solo object folders**.
 - **Layer Objects** for inspecting artwork and symbols, range/multiple selection, clipboard actions and ordering.
-- A **Media Library** for embedded assets, usage inspection and replacement of compatible media.
+- A **Media Library** for embedded assets, search by name and resource type (including closed folders), usage inspection and replacement of compatible media.
 - Dedicated **audio and video tracks** with placement and trimming, image clipboard paste, and numbered image-sequence import.
 
 ### Lighting and post-processing

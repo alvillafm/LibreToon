@@ -483,6 +483,7 @@ impl Editor {
             Ok(snapshot) => snapshot,
             Err(error) => {
                 self.status = format!("PDF export failed: {error}");
+                self.studio.export_result = Some(Err(self.status.clone()));
                 return;
             }
         };
@@ -497,6 +498,8 @@ impl Editor {
             .and_then(|p| p.file_stem())
             .map(|s| s.to_string_lossy().into_owned())
             .unwrap_or_else(|| "Storyboard".into());
+        self.studio.export_outputs = vec![path.clone()];
+        self.studio.export_started = Some(std::time::Instant::now());
         self.studio.export_batch_total = 1;
         self.studio.export_batch_index.store(0, Ordering::Relaxed);
         self.studio.export_progress.store(0, Ordering::Relaxed);
@@ -504,6 +507,7 @@ impl Editor {
         let progress = self.studio.export_progress.clone();
         let cancel = self.studio.export_cancel.clone();
         let (send, receive) = std::sync::mpsc::channel();
+        self.studio.export_result = None;
         self.studio.export_job = Some(receive);
         let ctx = ctx.clone();
         std::thread::spawn(move || {

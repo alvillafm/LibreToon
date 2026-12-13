@@ -391,7 +391,7 @@ pub fn draw(p: &egui::Painter, r: Rect, icon: Icon, c: Color32) {
             line((13., 7.), (17., 7.));
         }
 
-        Icon::Bones | Icon::IK => {
+        Icon::Bones => {
             path(&[(3., 16.), (6., 8.), (16., 3.), (13., 11.), (3., 16.)]);
             circle(3., 16., 2.);
             circle(16., 3., 2.);
@@ -403,7 +403,22 @@ pub fn draw(p: &egui::Painter, r: Rect, icon: Icon, c: Color32) {
             path(&[(2., 10.), (7., 10.)]);
             path(&[(13., 10.), (18., 10.)]);
         }
-        Icon::WeightPaint | Icon::AutoWeights => {
+        Icon::AutoWeights => {
+            circle(6., 13., 3.);
+            circle(13., 6., 3.);
+            line((8., 11.), (11., 8.));
+            line((15., 11.), (15., 18.));
+            line((12., 14.), (18., 14.));
+        }
+        Icon::IK => {
+            path(&[(3., 16.), (8., 7.), (14., 11.)]);
+            circle(3., 16., 1.5);
+            circle(8., 7., 1.5);
+            circle(15., 11., 3.);
+            line((15., 5.), (15., 8.));
+            line((15., 14.), (15., 17.));
+        }
+        Icon::WeightPaint => {
             path(&[
                 (3., 17.),
                 (7., 8.),
@@ -712,7 +727,13 @@ pub fn draw(p: &egui::Painter, r: Rect, icon: Icon, c: Color32) {
                 line((x, 5.), (x, if x == 10. { 12. } else { 9. }));
             }
         }
-        Icon::Symmetry | Icon::Mirror => {
+        Icon::Mirror => {
+            path(&[(2., 7.), (7., 4.), (7., 15.), (2., 12.), (2., 7.)]);
+            path(&[(18., 7.), (13., 4.), (13., 15.), (18., 12.), (18., 7.)]);
+            line((8., 18.), (13., 18.));
+            path(&[(11., 16.), (13., 18.), (11., 19.)]);
+        }
+        Icon::Symmetry => {
             line((10., 1.), (10., 19.));
             path(&[(7., 4.), (2., 16.), (7., 16.), (7., 4.)]);
             path(&[(13., 4.), (18., 16.), (13., 16.), (13., 4.)]);
@@ -791,13 +812,15 @@ pub fn draw(p: &egui::Painter, r: Rect, icon: Icon, c: Color32) {
         Icon::Eyedropper => {
             path(&[
                 (3., 17.),
-                (5., 12.),
-                (14., 3.),
-                (18., 7.),
-                (9., 16.),
+                (4., 13.),
+                (12., 5.),
+                (15., 8.),
+                (7., 16.),
                 (3., 17.),
             ]);
-            line((11., 4.), (17., 10.));
+            circle(15., 4., 3.);
+            line((10., 4.), (17., 11.));
+            line((7., 11.), (10., 14.));
         }
         Icon::Line => {
             line((3., 17.), (17., 3.));

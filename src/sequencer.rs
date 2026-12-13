@@ -1019,6 +1019,360 @@ impl Editor {
         }
     }
 
+    fn timeline_tools_ui(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal_top(|ui| {
+            ui.vertical(|ui| {
+                ui.spacing_mut().item_spacing.x = 3.;
+                ui.set_width(150.);
+                ui.label(
+                    egui::RichText::new(tr("CAPAS"))
+                        .small()
+                        .color(crate::themes::muted()),
+                );
+                ui.separator();
+                ui.horizontal(|ui| {
+                    let add = button(
+                        ui,
+                        Icon::LayerAdd,
+                        "",
+                        "Añadir capa",
+                        false,
+                        self.doc.layers.len() < 100,
+                    );
+                    egui::Popup::menu(&add).show(|ui| {
+                        if button(
+                            ui,
+                            Icon::LayerAdd,
+                            "New vector layer",
+                            "New vector layer",
+                            false,
+                            true,
+                        )
+                        .clicked()
+                        {
+                            self.add_layer_advanced(false);
+                            ui.close();
+                        }
+                        if button(
+                            ui,
+                            Icon::LayerAdd,
+                            "New raster layer",
+                            "New raster layer",
+                            false,
+                            true,
+                        )
+                        .clicked()
+                        {
+                            self.add_layer_advanced(true);
+                            ui.close();
+                        }
+                    });
+                    if button(
+                        ui,
+                        Icon::LayerRemove,
+                        "",
+                        "Eliminar capa",
+                        false,
+                        (self.doc.layers.len() > 1 || self.adjustment_active())
+                            && !self.doc.layers[self.layer].options.locked,
+                    )
+                    .clicked()
+                    {
+                        self.timeline_layer_action(self.layer, 1);
+                    }
+                    if button(
+                        ui,
+                        Icon::Mask,
+                        "",
+                        "Máscara de recorte",
+                        self.doc.layers[self.layer].options.clip,
+                        !self.adjustment_active()
+                            && (self.layer > 0 || self.doc.layers[self.layer].options.clip),
+                    )
+                    .clicked()
+                    {
+                        self.checkpoint();
+                        self.doc.layers[self.layer].options.clip =
+                            !self.doc.layers[self.layer].options.clip;
+                        self.recover();
+                    }
+                    let mask_button = button(
+                        ui,
+                        Icon::ShapeMask,
+                        "",
+                        "Shape mask",
+                        false,
+                        self.can_add_shape_mask(),
+                    );
+                    egui::Popup::menu(&mask_button).show(|ui| {
+                        for (ellipse, icon, label) in [
+                            (false, Icon::Rectangle, "Rectangle mask"),
+                            (true, Icon::Ellipse, "Ellipse mask"),
+                        ] {
+                            if button(ui, icon, label, "", false, self.can_add_shape_mask())
+                                .clicked()
+                            {
+                                self.add_shape_mask(ellipse);
+                                ui.close();
+                            }
+                        }
+                    });
+                    if button(
+                        ui,
+                        Icon::Depth,
+                        "",
+                        "Profundidad de capas",
+                        self.depth.open,
+                        true,
+                    )
+                    .clicked()
+                    {
+                        self.depth.open = !self.depth.open;
+                    }
+                    if button(
+                        ui,
+                        Icon::Layers,
+                        "",
+                        "Layer objects",
+                        self.studio.layer_objects_open,
+                        true,
+                    )
+                    .clicked()
+                    {
+                        self.studio.layer_objects_open = !self.studio.layer_objects_open;
+                        ui.ctx().request_repaint();
+                    }
+                });
+            });
+            let (divider, _) = ui.allocate_exact_size(Vec2::new(1., 49.), Sense::hover());
+            ui.painter().line_segment(
+                [divider.left_top(), divider.left_bottom()],
+                Stroke::new(1., crate::themes::line()),
+            );
+            ui.vertical(|ui| {
+                ui.spacing_mut().item_spacing.x = 3.;
+                ui.set_width(67.);
+                ui.label(
+                    egui::RichText::new(tr("CARPETAS"))
+                        .small()
+                        .color(crate::themes::muted()),
+                );
+                ui.separator();
+                ui.horizontal(|ui| {
+                    if button(
+                        ui,
+                        Icon::FolderPlus,
+                        "",
+                        "Crear carpeta",
+                        false,
+                        self.doc.extras.folders.len() < 200,
+                    )
+                    .clicked()
+                    {
+                        self.checkpoint();
+                        let id = id();
+                        let number = self.doc.extras.folders.len() + 1;
+                        self.doc.extras.folders.push(Folder {
+                            id,
+                            name: format!("Folder {}", number),
+                            parent: self.feature.selected_folder,
+                            collapsed: false,
+                            timeline_slot: None,
+                            transform: Default::default(),
+                            range: None,
+                            source_shift: 0,
+                        });
+                        self.feature.selected_folder = Some(id);
+                        self.recover();
+                    }
+                    if button(
+                        ui,
+                        Icon::FolderRemove,
+                        "",
+                        "Eliminar carpeta",
+                        false,
+                        self.feature.selected_folder.is_some(),
+                    )
+                    .clicked()
+                    {
+                        self.delete_folder();
+                    }
+                });
+            });
+            let (divider, _) = ui.allocate_exact_size(Vec2::new(1., 49.), Sense::hover());
+            ui.painter().line_segment(
+                [divider.left_top(), divider.left_bottom()],
+                Stroke::new(1., crate::themes::line()),
+            );
+            ui.vertical(|ui| {
+                ui.spacing_mut().item_spacing.x = 3.;
+                ui.set_width(275.);
+                ui.label(
+                    egui::RichText::new(tr("FOTOGRAMAS"))
+                        .small()
+                        .color(crate::themes::muted()),
+                );
+                ui.separator();
+                ui.horizontal(|ui| {
+                    if button(
+                        ui,
+                        Icon::AutoKey,
+                        "",
+                        "Auto keyframe when painting",
+                        self.studio.prefs.auto_key_paint,
+                        true,
+                    )
+                    .clicked()
+                    {
+                        self.studio.prefs.auto_key_paint = !self.studio.prefs.auto_key_paint;
+                        if let Err(error) = self.studio.save() {
+                            self.status = error;
+                        }
+                    }
+                    for (action, icon, tip) in [
+                        (0, Icon::KeyAdd, "Fotograma clave"),
+                        (1, Icon::BlankKeyAdd, "Fotograma clave en blanco"),
+                        (2, Icon::FrameExtend, "Ampliar duración de fotograma"),
+                        (3, Icon::FrameShorten, "Reducir duración de fotograma"),
+                        (4, Icon::KeyRemove, "Eliminar fotograma clave"),
+                    ] {
+                        if button(
+                            ui,
+                            icon,
+                            "",
+                            tip,
+                            false,
+                            !self.doc.layers[self.layer].options.locked
+                                && !self.doc.layers[self.layer].options.animation_track
+                                && !self.adjustment_active(),
+                        )
+                        .clicked()
+                        {
+                            self.timeline_edit(action);
+                        }
+                    }
+                    if button(
+                        ui,
+                        Icon::Tween,
+                        "",
+                        "Motion tween",
+                        false,
+                        !self.doc.layers[self.layer].options.animation_track
+                            && !self.doc.layers[self.layer].options.raster,
+                    )
+                    .clicked()
+                    {
+                        self.create_motion();
+                    }
+                    if button(ui, Icon::Film, "", "Create Animation Clip…", false, true).clicked()
+                    {
+                        self.begin_animation_clip();
+                    }
+                });
+            });
+            let (divider, _) = ui.allocate_exact_size(Vec2::new(1., 49.), Sense::hover());
+            ui.painter().line_segment(
+                [divider.left_top(), divider.left_bottom()],
+                Stroke::new(1., crate::themes::line()),
+            );
+            ui.vertical(|ui| {
+                ui.set_min_width(140.);
+                ui.label(
+                    egui::RichText::new(tr("POST-PROCESSING"))
+                        .small()
+                        .color(crate::themes::muted()),
+                );
+                ui.separator();
+                ui.horizontal(|ui| {
+                    if button(
+                        ui,
+                        Icon::Fx,
+                        "",
+                        "New adjustment layer",
+                        false,
+                        self.doc.layers.len() < 100 && self.feature.symbol_stack.is_empty(),
+                    )
+                    .clicked()
+                    {
+                        self.add_layer_advanced(false);
+                        let layer = &mut self.doc.layers[self.layer];
+                        layer.name = tr("Adjustment layer").into();
+                        layer.options.adjustment = Some(Default::default());
+                        self.recover();
+                    }
+                    if !self.feature.symbol_stack.is_empty()
+                        && button(
+                            ui,
+                            Icon::Depth,
+                            "",
+                            "Add relief guide",
+                            false,
+                            self.doc.layers.len() < 100,
+                        )
+                        .clicked()
+                    {
+                        self.add_layer_advanced(false);
+                        self.doc.layers[self.layer].name = tr("Relief guide").into();
+                        self.doc.layers[self.layer].options.height_guide = Some(0.5);
+                        self.recover();
+                    }
+                    if !self.feature.symbol_stack.is_empty()
+                        && button(
+                            ui,
+                            Icon::Mask,
+                            "",
+                            "Add light mask",
+                            false,
+                            self.doc.layers.len() < 100,
+                        )
+                        .clicked()
+                    {
+                        self.open_symbol_light_mask();
+                    }
+                    let lights = button(
+                        ui,
+                        Icon::Bulb,
+                        "",
+                        "Add light",
+                        false,
+                        self.feature.symbol_stack.is_empty(),
+                    );
+                    egui::Popup::menu(&lights).show(|ui| {
+                        for kind in [
+                            crate::light::Kind::Point,
+                            crate::light::Kind::Directional,
+                            crate::light::Kind::Ambient,
+                            crate::light::Kind::Rim,
+                            crate::light::Kind::RimShadow,
+                            crate::light::Kind::Spot,
+                        ] {
+                            if button(
+                                ui,
+                                Icon::Bulb,
+                                kind.name(),
+                                "",
+                                false,
+                                self.doc.layers.len() < 100,
+                            )
+                            .clicked()
+                            {
+                                self.add_layer_advanced(false);
+                                let light =
+                                    crate::light::Light::new(self.doc.width, self.doc.height, kind);
+                                let layer = &mut self.doc.layers[self.layer];
+                                layer.name = tr(kind.name()).into();
+                                layer.options.light = Some(light);
+                                self.recover();
+                                ui.close();
+                            }
+                        }
+                        ui.separator();
+                        self.light_presets_ui(ui);
+                    });
+                });
+            });
+        });
+    }
     pub fn sequencer(&mut self, ui: &mut egui::Ui) {
         self.depth_window(ui.ctx());
         self.folder_dialog(ui.ctx());
@@ -1051,7 +1405,13 @@ impl Editor {
                 }
             }
         }
-        let timeline_min = if ui.available_height() < 400. {
+        let compact = ui.available_width() < 1000. || ui.available_height() < 650.;
+        let preferred_height = if compact {
+            crate::ux::timeline_height(ui.available_height(), false)
+        } else {
+            300.
+        };
+        let timeline_min = if ui.available_height() < 330. {
             90.
         } else {
             150.
@@ -1073,20 +1433,22 @@ impl Editor {
             return;
         }
         let timeline = egui::Panel::bottom("timeline")
-            .default_size(300.)
+            .default_size(preferred_height)
             .min_size(timeline_min)
             .max_size(timeline_max)
             .resizable(true)
             .show(ui, |ui| {
+                ui.set_min_height(ui.available_height());
                 let viewport_id = ui.scope_id().with("timeline-viewport");
                 let mut viewport = ui.data(|data| data.get_temp::<TimelineViewport>(viewport_id)).unwrap_or_default();
                 let previous_cell = viewport.cell;
                 let available_width = ui.available_width();
                 let mut fit = false;
-                ui.horizontal(|ui| {
+                egui::ScrollArea::horizontal().id_salt("timeline-header-scroll").show(ui, |ui| { ui.set_width(available_width); ui.horizontal(|ui| {
                     ui.label(egui::RichText::new(tr("TIMELINE")).size(10.).color(crate::themes::muted()));
+                    if compact { ui.menu_button(tr("Timeline tools"), |ui| { ui.set_max_width((ui.ctx().content_rect().width()-32.).max(240.)); egui::ScrollArea::horizontal().id_salt("timeline-tools-overflow").show(ui, |ui| self.timeline_tools_ui(ui)); }); }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if button(ui, Icon::CommandHelper, "COMMAND HELPER", "Show tool shortcuts", self.studio.command_helper, true).clicked() {
+                        if button(ui, Icon::CommandHelper, if compact { "" } else { "COMMAND HELPER" }, &self.action_tip(crate::shortcuts::Action::CommandHelper), self.studio.command_helper, true).clicked() {
                             self.studio.command_helper = !self.studio.command_helper;
                         }
                         ui.separator();
@@ -1099,7 +1461,7 @@ impl Editor {
                             viewport.cell = (width / self.doc.layers[0].frames.len() as f32).clamp(6., 66.);
                             fit = true;
                         }
-                        let prepare = button(ui, Icon::Film, "Prepare preview", "Prepare preview", self.preparing_preview(), true);
+                        let prepare = button(ui, Icon::Film, if compact { "" } else { "Prepare preview" }, &self.action_tip(crate::shortcuts::Action::PreparePreview), self.preparing_preview(), true);
                         egui::Popup::menu(&prepare).show(|ui| {
                             if button(ui, Icon::Film, "Prepare scene preview", "", false, true).clicked() {
                                 self.prepare_preview(None);
@@ -1122,8 +1484,9 @@ impl Editor {
                         });
                     });
                 });
+                });
                 ui.separator();
-                ui.horizontal(|ui| {
+                egui::ScrollArea::horizontal().id_salt("timeline-transport-scroll").show(ui, |ui| { ui.horizontal(|ui| {
                     if button(
                         ui,
                         Icon::First,
@@ -1262,209 +1625,9 @@ impl Editor {
                         }
                     }
                 });
-                ui.separator();
-                ui.horizontal_top(|ui| {
-                    ui.vertical(|ui| {
-                        ui.spacing_mut().item_spacing.x = 3.;
-                        ui.set_width(150.);
-                        ui.label(egui::RichText::new(tr("CAPAS")).small().color(crate::themes::muted()));
-                        ui.separator();
-                        ui.horizontal(|ui| {
-                            let add = button(ui, Icon::LayerAdd, "", "Añadir capa", false, self.doc.layers.len() < 100);
-                            egui::Popup::menu(&add).show(|ui| {
-                                if button(ui, Icon::LayerAdd, "New vector layer", "New vector layer", false, true).clicked() {
-                                    self.add_layer_advanced(false);
-                                    ui.close();
-                                }
-                                if button(ui, Icon::LayerAdd, "New raster layer", "New raster layer", false, true).clicked() {
-                                    self.add_layer_advanced(true);
-                                    ui.close();
-                                }
-                            });
-                            if button(
-                                ui,
-                                Icon::LayerRemove,
-                                "",
-                                "Eliminar capa",
-                                false,
-                                (self.doc.layers.len() > 1 || self.adjustment_active()) && !self.doc.layers[self.layer].options.locked,
-                            )
-                            .clicked()
-                            {
-                                self.timeline_layer_action(self.layer,1);
-                            }
-                            if button(
-                                ui,
-                                Icon::Mask,
-                                "",
-                                "Máscara de recorte",
-                                self.doc.layers[self.layer].options.clip,
-                                !self.adjustment_active() && (self.layer > 0 || self.doc.layers[self.layer].options.clip),
-                            )
-                            .clicked()
-                            {
-                                self.checkpoint();
-                                self.doc.layers[self.layer].options.clip =
-                                    !self.doc.layers[self.layer].options.clip;
-                                self.recover();
-                            }
-                            let mask_button=button(ui,Icon::ShapeMask,"","Shape mask",false,self.can_add_shape_mask());
-                            egui::Popup::menu(&mask_button).show(|ui| {
-                                for (ellipse,icon,label) in [(false,Icon::Rectangle,"Rectangle mask"),(true,Icon::Ellipse,"Ellipse mask")] {
-                                    if button(ui,icon,label,"",false,self.can_add_shape_mask()).clicked() { self.add_shape_mask(ellipse);ui.close(); }
-                                }
-                            });
-                            if button(ui,Icon::Depth,"","Profundidad de capas",self.depth.open,true).clicked() { self.depth.open = !self.depth.open; }
-                            if button(ui, Icon::Layers, "", "Layer objects", self.studio.layer_objects_open, true).clicked() {
-                                self.studio.layer_objects_open = !self.studio.layer_objects_open;
-                                ui.ctx().request_repaint();
-                            }
-                        });
-                    });
-                    let (divider, _) = ui.allocate_exact_size(Vec2::new(1., 49.), Sense::hover());
-                    ui.painter().line_segment(
-                        [divider.left_top(), divider.left_bottom()],
-                        Stroke::new(1., crate::themes::line()),
-                    );
-                    ui.vertical(|ui| {
-                        ui.spacing_mut().item_spacing.x = 3.;
-                        ui.set_width(67.);
-                        ui.label(
-                            egui::RichText::new(tr("CARPETAS"))
-                                .small()
-                                .color(crate::themes::muted()),
-                        );
-                        ui.separator();
-                        ui.horizontal(|ui| {
-                            if button(
-                                ui,
-                                Icon::FolderPlus,
-                                "",
-                                "Crear carpeta",
-                                false,
-                                self.doc.extras.folders.len() < 200,
-                            )
-                            .clicked()
-                            {
-                                self.checkpoint();
-                                let id = id();
-                                let number = self.doc.extras.folders.len() + 1;
-                                self.doc.extras.folders.push(Folder {
-                                    id,
-                                    name: format!("Folder {}", number),
-                                    parent: self.feature.selected_folder,
-                                    collapsed: false,
-                                    timeline_slot: None,
-                                transform:Default::default(), range:None, source_shift:0,
-});
-                                self.feature.selected_folder = Some(id);
-                                self.recover();
-                            }
-                            if button(
-                                ui,
-                                Icon::FolderRemove,
-                                "",
-                                "Eliminar carpeta",
-                                false,
-                                self.feature.selected_folder.is_some(),
-                            )
-                            .clicked()
-                            {
-                                self.delete_folder();
-                            }
-                        });
-                    });
-                    let (divider, _) = ui.allocate_exact_size(Vec2::new(1., 49.), Sense::hover());
-                    ui.painter().line_segment(
-                        [divider.left_top(), divider.left_bottom()],
-                        Stroke::new(1., crate::themes::line()),
-                    );
-                    ui.vertical(|ui| {
-                        ui.spacing_mut().item_spacing.x = 3.;
-                        ui.set_width(275.);
-                        ui.label(
-                            egui::RichText::new(tr("FOTOGRAMAS"))
-                                .small()
-                                .color(crate::themes::muted()),
-                        );
-                        ui.separator();
-                        ui.horizontal(|ui| {
-                            if button(ui, Icon::AutoKey, "", "Auto keyframe when painting", self.studio.prefs.auto_key_paint, true).clicked() {
-                                self.studio.prefs.auto_key_paint = !self.studio.prefs.auto_key_paint;
-                                if let Err(error) = self.studio.save() { self.status = error; }
-                            }
-                            for (action, icon, tip) in [
-                                (0, Icon::KeyAdd, "Fotograma clave"),
-                                (1, Icon::BlankKeyAdd, "Fotograma clave en blanco"),
-                                (2, Icon::FrameExtend, "Ampliar duración de fotograma"),
-                                (3, Icon::FrameShorten, "Reducir duración de fotograma"),
-                                (4, Icon::KeyRemove, "Eliminar fotograma clave"),
-                            ] {
-                                if button(
-                                    ui,
-                                    icon,
-                                    "",
-                                    tip,
-                                    false,
-                                    !self.doc.layers[self.layer].options.locked && !self.doc.layers[self.layer].options.animation_track && !self.adjustment_active(),
-                                )
-                                .clicked()
-                                {
-                                    self.timeline_edit(action);
-                                }
-                            }
-                            if button(ui, Icon::Tween, "", "Motion tween", false, !self.doc.layers[self.layer].options.animation_track && !self.doc.layers[self.layer].options.raster).clicked() {
-                                self.create_motion();
-                            }
-                            if button(ui,Icon::Film,"","Create Animation Clip…",false,true).clicked(){self.begin_animation_clip();}
-                        });
-                    });
-                    let (divider, _) = ui.allocate_exact_size(Vec2::new(1., 49.), Sense::hover());
-                    ui.painter().line_segment([divider.left_top(),divider.left_bottom()],Stroke::new(1.,crate::themes::line()));
-                    ui.vertical(|ui| {
-                        ui.set_min_width(140.);
-                        ui.label(egui::RichText::new(tr("POST-PROCESSING")).small().color(crate::themes::muted()));
-                        ui.separator();
-                        ui.horizontal(|ui| {
-                        if button(ui,Icon::Fx,"","New adjustment layer",false,self.doc.layers.len()<100 && self.feature.symbol_stack.is_empty()).clicked(){
-                            self.add_layer_advanced(false);
-                            let layer=&mut self.doc.layers[self.layer];
-                            layer.name=tr("Adjustment layer").into();
-                            layer.options.adjustment=Some(Default::default());
-                            self.recover();
-                        }
-                        if !self.feature.symbol_stack.is_empty()
-                            && button(ui, Icon::Depth, "", "Add relief guide", false, self.doc.layers.len() < 100).clicked()
-                        {
-                            self.add_layer_advanced(false);
-                            self.doc.layers[self.layer].name = tr("Relief guide").into();
-                            self.doc.layers[self.layer].options.height_guide = Some(0.5);
-                            self.recover();
-                        }
-                        if !self.feature.symbol_stack.is_empty()
-                            && button(ui, Icon::Mask, "", "Add light mask", false, self.doc.layers.len() < 100).clicked()
-                        {
-                            self.open_symbol_light_mask();
-                        }
-                        let lights = button(ui, Icon::Bulb, "", "Add light", false, self.feature.symbol_stack.is_empty());
-                        egui::Popup::menu(&lights).show(|ui| {
-                            for kind in [crate::light::Kind::Point, crate::light::Kind::Directional, crate::light::Kind::Ambient, crate::light::Kind::Rim, crate::light::Kind::RimShadow, crate::light::Kind::Spot] {
-                                if button(ui, Icon::Bulb, kind.name(), "", false, self.doc.layers.len() < 100).clicked() {
-                                    self.add_layer_advanced(false);
-                                    let light = crate::light::Light::new(self.doc.width, self.doc.height, kind);
-                                    let layer = &mut self.doc.layers[self.layer];
-                                    layer.name = tr(kind.name()).into();
-                                    layer.options.light = Some(light);
-                                    self.recover();
-                                    ui.close();
-                                }
-                            }
-                            ui.separator();
-                            self.light_presets_ui(ui);
-                        });
-                        });
-                    });
                 });
+                ui.separator();
+                if !compact { self.timeline_tools_ui(ui); }
                 ui.separator();
                 let selection_context = (self.layer, self.doc.layers.len(), self.doc.extras.active_scene,
                     self.feature.symbol_stack.last().map(|entry| entry.3));
@@ -1512,7 +1675,7 @@ impl Editor {
                 let mut target = None;
                 let mut camera_target = None;
                 let label_w = 300.;
-                let mut scroll = egui::ScrollArea::both().id_salt("timeline-scroll").auto_shrink([false, false])
+                let mut scroll = egui::ScrollArea::both().id_salt("timeline-scroll").min_scrolled_height(0.).auto_shrink([false, false])
                     .scroll_source(egui::scroll_area::ScrollSource::SCROLL_BAR | egui::scroll_area::ScrollSource::MOUSE_WHEEL);
                 let mut offset = viewport.offset;
                 let (hover, delta, middle_pressed, middle_down) = ui.input(|i| (

@@ -183,22 +183,30 @@ fn controls(ui: &mut egui::Ui, params: &mut [f32; 3]) -> bool {
     egui::Grid::new("oval-parameters")
         .num_columns(2)
         .show(ui, |ui| {
-            for (i, label) in ["Start angle", "End angle", "Inner radius"]
+            for (i, label) in ["Start angle", "End angle", "Ring thickness"]
                 .into_iter()
                 .enumerate()
             {
                 ui.label(crate::i18n::tr(label));
-                changed |= ui
+                let mut value = if i == 2 { 100. - params[i] } else { params[i] };
+                let edited = ui
                     .add(
-                        egui::DragValue::new(&mut params[i])
-                            .range(0. ..=if i == 2 { 99.9 } else { 360. })
+                        egui::DragValue::new(&mut value)
+                            .range(if i == 2 { 0.1 } else { 0. }..=if i == 2 { 100. } else { 360. })
                             .speed(0.5)
                             .suffix(if i == 2 { " %" } else { "°" }),
                     )
                     .changed();
+                if edited {
+                    params[i] = if i == 2 { 100. - value } else { value };
+                    changed = true;
+                }
                 ui.end_row();
             }
         });
+    ui.small(crate::i18n::tr(
+        "Thickness is a percentage of the outer radius. 100% makes a solid oval.",
+    ));
     changed
 }
 fn selected(e: &Editor) -> Vec<(usize, usize, Primitive, Mark)> {

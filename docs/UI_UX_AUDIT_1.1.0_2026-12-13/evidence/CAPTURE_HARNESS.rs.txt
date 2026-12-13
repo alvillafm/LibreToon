@@ -1,0 +1,195 @@
+use crate::design::Icon;
+use eframe::egui::{self,Color32,Pos2,Rect,Vec2};
+use std::collections::HashMap;
+fn output()->std::path::PathBuf {std::path::PathBuf::from("docs/UI_UX_AUDIT_1.1.0_2026-12-13/evidence")}
+fn capture(name:&str,size:Vec2,scale:f32,setup:impl FnOnce(&egui::Context,&mut crate::Editor)) {
+ let ctx=egui::Context::default(); ctx.set_pixels_per_point(scale);
+ let mut e=crate::Editor::new(&eframe::CreationContext::_new_kittest(ctx.clone()));
+ e.recovery=output().join("isolated-recovery.json"); e.studio.prefs=Default::default(); e.studio.prefs.saving.enabled=false;
+ e.hub.tabs.clear(); e.hub.active=None;
+ e.add_document(crate::examples::project(":builtin-pip-rig").unwrap().unwrap(),None);
+ e.hub.home=false; e.onion=false; e.canvas.fit(); crate::i18n::set_locale(crate::i18n::Language::English); crate::themes::ensure(&ctx,crate::themes::Theme::Studio);
+ crate::i18n::ensure_fonts(&ctx,crate::i18n::Language::English);
+ setup(&ctx,&mut e);
+ let mut textures=HashMap::<egui::TextureId,egui::ColorImage>::new();
+ let mut canvas=Rect::NOTHING;
+ for tick in 0..20 {
+  let mut out=ctx.run_ui(egui::RawInput{screen_rect:Some(Rect::from_min_size(Pos2::ZERO,size)),time:Some(tick as f64/60.),..Default::default()},|ui| {
+   e.workspace(ui);
+   if !e.hub.home {egui::CentralPanel::default().frame(egui::Frame::new().fill(crate::themes::palette().canvas).inner_margin(0.)).show(ui,|ui|{canvas=ui.available_rect_before_wrap();e.canvas_ui(ui);});}
+  });
+  for(id,deltas)in &out.textures_delta.set {for delta in deltas {let egui::ImageData::Color(image)=&delta.image;if let Some([x,y])=delta.pos {if let Some(old)=textures.get_mut(id){for row in 0..image.size[1]{let at=(y+row)*old.size[0]+x;old.pixels[at..at+image.size[0]].copy_from_slice(&image.pixels[row*image.size[0]..(row+1)*image.size[0]]);}}}else{textures.insert(*id,(**image).clone());}}}
+  if tick==19 {out.textures_delta.set=textures.iter().map(|(id,image)|(*id,[egui::epaint::ImageDelta::full(image.clone(),egui::TextureOptions::LINEAR)].into_iter().collect())).collect();let w=size.x as u32;let h=size.y as u32;let pixels=crate::exporter::raster_ui_rgb(&ctx,&mut out,w,h);image::save_buffer(output().join(format!("{name}.png")),&pixels,w,h,image::ColorType::Rgb8).unwrap();}
+  out.textures_delta.clear();
+ }
+ println!("{name}: logical {size:?}, scale {scale}, canvas {canvas:?}");
+}
+#[test]
+#[ignore="Temporary UI audit evidence generator, isolated data only"]
+fn ui_ux_audit_evidence(){
+ std::fs::create_dir_all(output()).unwrap();
+ let icons=&[("Adjust",Icon::Adjust),
+("Align0",Icon::Align(0)),
+("Align1",Icon::Align(1)),
+("Align2",Icon::Align(2)),
+("Align3",Icon::Align(3)),
+("Align4",Icon::Align(4)),
+("Align5",Icon::Align(5)),
+("Align6",Icon::Align(6)),
+("Align7",Icon::Align(7)),
+("Corner0",Icon::Corner(0)),
+("Corner1",Icon::Corner(1)),
+("Corner2",Icon::Corner(2)),
+("Corner3",Icon::Corner(3)),
+("Fx",Icon::Fx),
+("Bulb",Icon::Bulb),
+("Mouth",Icon::Mouth),
+("CommandHelper",Icon::CommandHelper),
+("StoryboardDraft",Icon::StoryboardDraft),
+("Microphone",Icon::Microphone),
+("Stop",Icon::Stop),
+("Minus",Icon::Minus),
+("Pin",Icon::Pin),
+("Tag",Icon::Tag),
+("Audio",Icon::Audio),
+("LayerAdd",Icon::LayerAdd),
+("LayerRemove",Icon::LayerRemove),
+("FolderRemove",Icon::FolderRemove),
+("KeyAdd",Icon::KeyAdd),
+("AutoKey",Icon::AutoKey),
+("BlankKeyAdd",Icon::BlankKeyAdd),
+("KeyRemove",Icon::KeyRemove),
+("FrameExtend",Icon::FrameExtend),
+("FrameShorten",Icon::FrameShorten),
+("Reference",Icon::Reference),
+("PingPong",Icon::PingPong),
+("Grid",Icon::Grid),
+("Snap",Icon::Snap),
+("Depth",Icon::Depth),
+("Focus",Icon::Focus),
+("Blur",Icon::Blur),
+("Info",Icon::Info),
+("SendBack",Icon::SendBack),
+("StepBack",Icon::StepBack),
+("StepFront",Icon::StepFront),
+("BringFront",Icon::BringFront),
+("Bones",Icon::Bones),
+("Puppet",Icon::Puppet),
+("IK",Icon::IK),
+("WeightPaint",Icon::WeightPaint),
+("AutoWeights",Icon::AutoWeights),
+("Keyframe",Icon::Keyframe),
+("FolderPlus",Icon::FolderPlus),
+("Rename",Icon::Rename),
+("Home",Icon::Home),
+("Text",Icon::Text),
+("Airbrush",Icon::Airbrush),
+("SketchBrush",Icon::SketchBrush),
+("Pressure",Icon::Pressure),
+("Mannequin",Icon::Mannequin),
+("Head",Icon::Head),
+("Loop",Icon::Loop),
+("Tween",Icon::Tween),
+("CapRound",Icon::CapRound),
+("CapFlat",Icon::CapFlat),
+("CapSquare",Icon::CapSquare),
+("CapTriangle",Icon::CapTriangle),
+("New",Icon::New),
+("Open",Icon::Open),
+("Save",Icon::Save),
+("SaveAs",Icon::SaveAs),
+("Export",Icon::Export),
+("Undo",Icon::Undo),
+("Redo",Icon::Redo),
+("Brush",Icon::Brush),
+("VectorBrush",Icon::VectorBrush),
+("FillBrush",Icon::FillBrush),
+("ShadeBrush",Icon::ShadeBrush),
+("LightBrush",Icon::LightBrush),
+("Ruler",Icon::Ruler),
+("Symmetry",Icon::Symmetry),
+("Perspective",Icon::Perspective),
+("Camera",Icon::Camera),
+("Lock",Icon::Lock),
+("Folder",Icon::Folder),
+("Mask",Icon::Mask),
+("ShapeMask",Icon::ShapeMask),
+("Last",Icon::Last),
+("Symbol",Icon::Symbol),
+("Library",Icon::Library),
+("Mirror",Icon::Mirror),
+("Bucket",Icon::Bucket),
+("Width",Icon::Width),
+("Pen",Icon::Pen),
+("Node",Icon::Node),
+("NodeCorner",Icon::NodeCorner),
+("NodeSmooth",Icon::NodeSmooth),
+("NodeSymmetric",Icon::NodeSymmetric),
+("NodeAuto",Icon::NodeAuto),
+("JoinNodes",Icon::JoinNodes),
+("SplitNodes",Icon::SplitNodes),
+("Simplify",Icon::Simplify),
+("Rectangle",Icon::Rectangle),
+("Trash",Icon::Trash),
+("Plus",Icon::Plus),
+("Copy",Icon::Copy),
+("SwapColors",Icon::SwapColors),
+("ResetColors",Icon::ResetColors),
+("Cut",Icon::Cut),
+("Paste",Icon::Paste),
+("Stage",Icon::Stage),
+("Minimize",Icon::Minimize),
+("Maximize",Icon::Maximize),
+("Close",Icon::Close),
+("Play",Icon::Play),
+("Pause",Icon::Pause),
+("First",Icon::First),
+("Previous",Icon::Previous),
+("Next",Icon::Next),
+("Onion",Icon::Onion),
+("Eye",Icon::Eye),
+("EyeOff",Icon::EyeOff),
+("Layers",Icon::Layers),
+("Film",Icon::Film),
+("Settings",Icon::Settings),
+("DocumentSettings",Icon::DocumentSettings),
+("Preferences",Icon::Preferences),
+("Select",Icon::Select),
+("Transform",Icon::Transform),
+("Rotate",Icon::Rotate),
+("Fit",Icon::Fit),
+("Lasso",Icon::Lasso),
+("PolygonSelect",Icon::PolygonSelect),
+("Wand",Icon::Wand),
+("Object",Icon::Object),
+("Eraser",Icon::Eraser),
+("Eyedropper",Icon::Eyedropper),
+("Line",Icon::Line),
+("Ellipse",Icon::Ellipse),
+("Polygon",Icon::Polygon),
+("Pan",Icon::Pan),
+("Zoom",Icon::Zoom)];
+ let ctx=egui::Context::default();crate::design::theme(&ctx);
+ let rows=icons.len().div_ceil(8);let size=Vec2::new(1360.,rows as f32*68.+40.);
+ let mut out=ctx.run_ui(egui::RawInput{screen_rect:Some(Rect::from_min_size(Pos2::ZERO,size)),..Default::default()},|ui|{
+ let p=ui.painter(); p.rect_filled(Rect::from_min_size(Pos2::ZERO,size),0.,Color32::from_rgb(39,40,44));
+ for(i,(name,icon))in icons.iter().enumerate(){let pos=Pos2::new((i%8)as f32*170.+12.,(i/8)as f32*68.+10.);crate::design::draw(p,Rect::from_min_size(pos,Vec2::splat(18.)),*icon,Color32::from_rgb(218,220,226));crate::design::draw(p,Rect::from_min_size(pos+Vec2::new(32.,-2.),Vec2::splat(24.)),*icon,Color32::from_rgb(91,158,255));p.text(pos+Vec2::new(0.,29.),egui::Align2::LEFT_TOP,name,egui::FontId::proportional(10.),Color32::WHITE);}
+ });let pix=crate::exporter::raster_ui_rgb(&ctx,&mut out,size.x as u32,size.y as u32);image::save_buffer(output().join("all-icons.png"),&pix,size.x as u32,size.y as u32,image::ColorType::Rgb8).unwrap();
+ let prefs=crate::studio::Preferences::default();
+ let tools=crate::studio::TOOLS.iter().enumerate().map(|(i,t)|format!("{}\t{}\n",t.name(),prefs.bindings[i].label())).collect::<String>();std::fs::write(output().join("tool-bindings.tsv"),tools).unwrap();
+ let actions=crate::shortcuts::ACTIONS.iter().enumerate().map(|(i,a)|format!("{}\t{}\n",a.name(),prefs.actions[i].label())).collect::<String>();std::fs::write(output().join("action-bindings.tsv"),actions).unwrap();
+ for(name,w,h,scale)in [("workspace-1600",1600.,1000.,1.),("workspace-1366",1366.,768.,1.),("workspace-1280",1280.,720.,1.),("workspace-1366-150",1366./1.5,768./1.5,1.5)]{capture(name,Vec2::new(w,h),scale,|_,_|{});}
+ for category in 0..6 {capture(&format!("preferences-{category}"),Vec2::new(1366.,768.),1.,|_,e|{e.studio.preferences_open=true;e.studio.preference_category=category;});}
+ capture("workspace-paper",Vec2::new(1366.,768.),1.,|ctx,e|{e.studio.prefs.theme=crate::themes::Theme::Paper;crate::themes::ensure(ctx,e.studio.prefs.theme);});
+ capture("rig-properties",Vec2::new(1366.,768.),1.,|_,e|{e.tool=crate::canvas::Tool::Bones;});
+ capture("object-curves",Vec2::new(1366.,768.),1.,|_,e|{e.tool=crate::canvas::Tool::Select;e.canvas.selected=vec![(0,0)];e.key_object_values(0,0,&[(0,100.)]);e.frame=24;e.key_object_values(0,0,&[(0,300.)]);e.open_property_curves();});
+ capture("object-curves-paper",Vec2::new(1366.,768.),1.,|ctx,e|{e.studio.prefs.theme=crate::themes::Theme::Paper;crate::themes::ensure(ctx,e.studio.prefs.theme);e.tool=crate::canvas::Tool::Select;e.canvas.selected=vec![(0,0)];e.key_object_values(0,0,&[(0,100.)]);e.frame=24;e.key_object_values(0,0,&[(0,300.)]);e.open_property_curves();});
+ capture("light-properties",Vec2::new(1366.,768.),1.,|_,e|{e.add_document(crate::examples::project(":builtin-orbit-lights").unwrap().unwrap(),None);e.layer=e.doc.layers.iter().position(|l|l.options.light.is_some()).unwrap();});
+ capture("home",Vec2::new(1366.,768.),1.,|_,e|e.hub.home=true);
+ capture("library",Vec2::new(1366.,768.),1.,|_,e|e.feature.library=true);
+ capture("palette",Vec2::new(1366.,768.),1.,|_,e|e.studio.palette.open=true);
+ capture("node",Vec2::new(1366.,768.),1.,|_,e|{e.tool=crate::canvas::Tool::Node;});
+ capture("export",Vec2::new(1366.,768.),1.,|_,e|{e.open_export(false);e.studio.ffmpeg_setup.prompt=false;});
+ capture("storyboard-1366",Vec2::new(1366.,768.),1.,|_,e|{e.enter_storyboard();e.storyboard_add_panel(true);});
+ capture("storyboard-1280-150",Vec2::new(1280./1.5,720./1.5),1.5,|_,e|{e.enter_storyboard();e.storyboard_add_panel(true);});
+}

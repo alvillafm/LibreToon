@@ -117,6 +117,45 @@ impl Editor {
         })
         .angle
     }
+    pub(crate) fn set_drawing_mode(&mut self, mode: DrawingMode) {
+        if self.studio.prefs.drawing_mode != mode {
+            self.studio.prefs.drawing_mode = mode;
+            if let Err(error) = self.studio.save() {
+                self.status = error;
+            }
+        }
+    }
+    pub(crate) fn drawing_mode_badge(&mut self, ui: &mut egui::Ui) {
+        if self.doc.layers[self.layer].options.raster {
+            return;
+        }
+        let object = self.studio.prefs.drawing_mode == DrawingMode::Object;
+        let label = if object { "Object" } else { "Merge" };
+        let tip = format!(
+            "{} · {}",
+            crate::i18n::tr(label),
+            crate::i18n::tr("Drawing mode · affects new artwork only")
+        );
+        let compact = ui.available_width() < 260.;
+        let response = crate::design::button(
+            ui,
+            if object {
+                crate::design::Icon::Object
+            } else {
+                crate::design::Icon::FillBrush
+            },
+            if compact { "" } else { label },
+            &tip,
+            true,
+            true,
+        );
+        egui::Popup::menu(&response).show(|ui| {
+            ui.small(crate::i18n::tr("Drawing mode · affects new artwork only"));
+            for (mode,label,tip) in [(DrawingMode::Object,"Object","Keep shapes separate. Overlapping does not cut other objects."),(DrawingMode::Merge,"Merge","Destructive drawing: new fills cut existing merge artwork. Object drawings are protected.")] {
+                if ui.selectable_label(self.studio.prefs.drawing_mode==mode,crate::i18n::tr(label)).on_hover_text(crate::i18n::tr(tip)).clicked() { self.set_drawing_mode(mode);ui.close(); }
+            }
+        });
+    }
     pub(crate) fn drawing_mode_ui(&mut self, ui: &mut egui::Ui) {
         if !matches!(
             self.tool,
@@ -135,9 +174,16 @@ impl Editor {
         crate::design::category(ui, "Drawing mode");
         ui.horizontal(|ui| {
             for (mode, icon, label, tip) in [(DrawingMode::Object, crate::design::Icon::Object, "Object", "Keep shapes separate. Overlapping does not cut other objects."), (DrawingMode::Merge, crate::design::Icon::FillBrush, "Merge", "Destructive drawing: new fills cut existing merge artwork. Object drawings are protected.")] {
-                if crate::design::button(ui, icon, label, tip, self.studio.prefs.drawing_mode == mode, true).clicked() { self.studio.prefs.drawing_mode = mode; }
+                if crate::design::button(ui, icon, label, tip, self.studio.prefs.drawing_mode == mode, true).clicked() { self.set_drawing_mode(mode); }
             }
         });
+        ui.small(crate::i18n::tr(
+            if self.studio.prefs.drawing_mode == DrawingMode::Object {
+                "New shapes stay separate. Existing artwork is unchanged."
+            } else {
+                "New fills cut unprotected artwork. Existing objects stay protected."
+            },
+        ));
     }
     pub(crate) fn local_group_ui(&mut self, ui: &mut egui::Ui) {
         if self.playing

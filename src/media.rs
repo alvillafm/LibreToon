@@ -3839,11 +3839,18 @@ impl Asset {
     pub(crate) fn dimensions(&self) -> [u32; 2] {
         self.size
     }
-    pub(crate) fn icon(&self) -> &'static str {
+    pub(crate) fn kind_label(&self) -> &'static str {
         match self.kind {
-            Kind::Image => "▧",
-            Kind::Video => "▶",
-            Kind::Audio => "♪",
+            Kind::Image => "Images",
+            Kind::Video => "Video",
+            Kind::Audio => "Audio",
+        }
+    }
+    pub(crate) fn icon(&self) -> crate::design::Icon {
+        match self.kind {
+            Kind::Image => crate::design::Icon::Reference,
+            Kind::Video => crate::design::Icon::Film,
+            Kind::Audio => crate::design::Icon::Audio,
         }
     }
 }

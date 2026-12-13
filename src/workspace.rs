@@ -279,6 +279,7 @@ impl Editor {
     pub fn workspace(&mut self, ui: &mut egui::Ui) {
         self.animation.thumbnail_cache.begin_frame();
         let ctx = ui.ctx().clone();
+        ctx.data_mut(|d| d.insert_temp(egui::Id::unique("workspace-scope"), ui.scope_id()));
         egui::Panel::top("application")
             .exact_size(42.)
             .show(ui, |ui| {
@@ -288,7 +289,15 @@ impl Editor {
                     ui.label(egui::RichText::new("LibreToon").strong().size(14.));
                     ui.add_space(8.);
                     top_menu(ui, "Archivo", |ui| {
-                        if button(ui, Icon::New, "Nuevo", "Nuevo documento", false, true).clicked()
+                        if button(
+                            ui,
+                            Icon::New,
+                            "Nuevo",
+                            &self.action_tip(crate::shortcuts::Action::NewProject),
+                            false,
+                            true,
+                        )
+                        .clicked()
                         {
                             self.new_document();
                             ui.close();
@@ -297,7 +306,7 @@ impl Editor {
                             ui,
                             Icon::Open,
                             "Abrir proyecto…",
-                            "Abrir proyecto",
+                            &self.action_tip(crate::shortcuts::Action::OpenProject),
                             false,
                             true,
                         )
@@ -360,7 +369,16 @@ impl Editor {
                             self.open_saved_document_copy();
                             ui.close();
                         }
-                        if button(ui, Icon::Save, "Guardar", "Ctrl+S", false, true).clicked() {
+                        if button(
+                            ui,
+                            Icon::Save,
+                            "Guardar",
+                            &self.action_tip(crate::shortcuts::Action::SaveProject),
+                            false,
+                            true,
+                        )
+                        .clicked()
+                        {
                             self.save_project(false);
                             ui.close();
                         }
@@ -368,7 +386,7 @@ impl Editor {
                             ui,
                             Icon::SaveAs,
                             "Guardar como…",
-                            "Guardar una copia",
+                            &self.action_tip(crate::shortcuts::Action::SaveProjectAs),
                             false,
                             true,
                         )
@@ -696,7 +714,36 @@ impl Editor {
                             ui.close();
                         }
                     });
-                    top_menu(ui, "Vista", |ui| self.view_menu(ui));
+                    top_menu(ui, "Vista", |ui| {
+                        self.view_menu(ui);
+                        ui.separator();
+                        if button(
+                            ui,
+                            Icon::Info,
+                            "Last message",
+                            "Show the last application message",
+                            false,
+                            !self.studio.last_status.is_empty(),
+                        )
+                        .clicked()
+                        {
+                            self.studio.notice = self.studio.last_status.clone();
+                            ui.close();
+                        }
+                        if button(
+                            ui,
+                            Icon::Fit,
+                            "Reset workspace layout",
+                            &self.action_tip(crate::shortcuts::Action::ResetLayout),
+                            false,
+                            true,
+                        )
+                        .clicked()
+                        {
+                            self.reset_workspace_layout(&ctx);
+                            ui.close();
+                        }
+                    });
                     top_menu(ui, "Herramientas", |ui| {
                         if button(
                             ui,
@@ -770,10 +817,28 @@ impl Editor {
                     });
                     ui.add_space(12.);
                     ui.separator();
-                    if button(ui, Icon::Open, "", "Abrir proyecto", false, true).clicked() {
+                    if button(
+                        ui,
+                        Icon::Open,
+                        "",
+                        &self.action_tip(crate::shortcuts::Action::OpenProject),
+                        false,
+                        true,
+                    )
+                    .clicked()
+                    {
                         self.open();
                     }
-                    if button(ui, Icon::Save, "", "Guardar · Ctrl+S", false, true).clicked() {
+                    if button(
+                        ui,
+                        Icon::Save,
+                        "",
+                        &self.action_tip(crate::shortcuts::Action::SaveProject),
+                        false,
+                        true,
+                    )
+                    .clicked()
+                    {
                         self.save_project(false);
                     }
                     ui.separator();
@@ -897,15 +962,16 @@ impl Editor {
         }
         if !self.studio.prefs.sidebar_hidden {
             egui::Panel::right("properties")
-                .default_size(370.)
+                .default_size(crate::ux::sidebar_width(ui.available_width()))
                 .min_size(245.)
-                .max_size((ui.available_width() * 0.5).clamp(245., 650.))
+                .max_size((ui.available_width() * 0.42).clamp(245., 650.))
                 .resizable(true)
                 .show(ui, |ui| {
-                    ui.horizontal_wrapped(|ui| {
+                    let compact_tabs = ui.available_width() < 440.;
+                    ui.horizontal(|ui| {
                         if ui
                             .small_button("›")
-                            .on_hover_text("Hide panel · Ctrl/Cmd+Shift+P")
+                            .on_hover_text(self.action_tip(crate::shortcuts::Action::ToggleSidebar))
                             .clicked()
                         {
                             self.studio.prefs.sidebar_hidden = true;
@@ -913,7 +979,7 @@ impl Editor {
                         if button(
                             ui,
                             Icon::Settings,
-                            "Propiedades",
+                            if compact_tabs { "" } else { "Propiedades" },
                             "Propiedades",
                             !self.feature.library && !self.clips.open && !self.studio.palette.open,
                             true,
@@ -927,7 +993,7 @@ impl Editor {
                         if button(
                             ui,
                             Icon::Library,
-                            "Biblioteca",
+                            if compact_tabs { "" } else { "Biblioteca" },
                             "Biblioteca",
                             self.feature.library && !self.clips.open && !self.studio.palette.open,
                             true,
@@ -941,7 +1007,7 @@ impl Editor {
                         if button(
                             ui,
                             Icon::Film,
-                            "Animation",
+                            if compact_tabs { "" } else { "Animation" },
                             "Animation Manager",
                             self.clips.open && !self.studio.palette.open,
                             true,
@@ -954,7 +1020,7 @@ impl Editor {
                         if button(
                             ui,
                             Icon::Eyedropper,
-                            "Color",
+                            if compact_tabs { "" } else { "Color" },
                             "Color palettes",
                             self.studio.palette.open,
                             true,
@@ -1066,7 +1132,7 @@ impl Editor {
                             ui,
                             Icon::Settings,
                             "",
-                            "Show / Hide Properties panel · Ctrl/Cmd+Shift+P",
+                            &self.action_tip(crate::shortcuts::Action::ToggleSidebar),
                             !self.studio.prefs.sidebar_hidden,
                             true,
                         )
@@ -1159,6 +1225,7 @@ impl Editor {
                                 .color(crate::themes::muted()),
                         );
                     }
+                    self.drawing_mode_badge(ui);
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         let quality = &mut self.studio.prefs.viewport_quality;
                         let before = *quality;

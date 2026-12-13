@@ -1,0 +1,4 @@
+cargo clippy --locked --all-targets --message-format=json
+python scripts/check_clippy.py target/qa/ux-second-clippy-final.jsonl
+Clippy: no new warnings (311 existing warnings remain).
+No se ha cambiado el presupuesto de avisos.
