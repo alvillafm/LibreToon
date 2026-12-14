@@ -1,7 +1,7 @@
 //! Shared, exact-modifier shortcut routing for tools and document actions.
 use crate::{Editor, design::Icon, studio::Binding};
 use eframe::egui;
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Action {
     Undo,
     Redo,
@@ -54,6 +54,26 @@ pub enum Action {
     ExportVideo,
     CloseProject,
     ResetLayout,
+    StoryboardNotes,
+    FitAnimatic,
+    GroupSelection,
+    UngroupSelection,
+    NodeCorner,
+    NodeSmooth,
+    NodeSymmetric,
+    NodeAutomatic,
+    NodeConnect,
+    NodeMerge,
+    NodeOpen,
+    NodeStraight,
+    NodeCurve,
+    SimplifyPath,
+    SeparateFillStroke,
+    PreviousScene,
+    NextScene,
+    PreviousPanel,
+    NextPanel,
+    RestorePreview,
 }
 // Append new entries: preferences from older versions keep their action indices.
 pub const ACTIONS: &[Action] = &[
@@ -108,6 +128,26 @@ pub const ACTIONS: &[Action] = &[
     Action::ExportVideo,
     Action::CloseProject,
     Action::ResetLayout,
+    Action::StoryboardNotes,
+    Action::FitAnimatic,
+    Action::GroupSelection,
+    Action::UngroupSelection,
+    Action::NodeCorner,
+    Action::NodeSmooth,
+    Action::NodeSymmetric,
+    Action::NodeAutomatic,
+    Action::NodeConnect,
+    Action::NodeMerge,
+    Action::NodeOpen,
+    Action::NodeStraight,
+    Action::NodeCurve,
+    Action::SimplifyPath,
+    Action::SeparateFillStroke,
+    Action::PreviousScene,
+    Action::NextScene,
+    Action::PreviousPanel,
+    Action::NextPanel,
+    Action::RestorePreview,
 ];
 impl Action {
     pub fn name(self) -> &'static str {
@@ -115,7 +155,7 @@ impl Action {
             Self::Undo => "Deshacer",
             Self::Redo => "Rehacer",
             Self::Depth => "Profundidad de capas",
-            Self::Blur => "Show / Hide Camera Blur",
+            Self::Blur => "Toggle viewport camera blur",
             Self::Stage => "Solo escenario",
             Self::Scenes => "Scene manager",
             Self::ImportMedia => "Importar medios…",
@@ -132,8 +172,8 @@ impl Action {
             Self::BatchTransform => "Transform keyframes",
             Self::AnimationManager => "Animation Manager",
             Self::ColorPanel => "Color palettes",
-            Self::PostProcessing => "Show / Hide Post-Processing",
-            Self::Lights => "Show / Hide Lights",
+            Self::PostProcessing => "Toggle viewport effects",
+            Self::Lights => "Toggle viewport lights",
             Self::Onion => "Papel cebolla",
             Self::LayerObjects => "Layer objects",
             Self::CommandHelper => "COMMAND HELPER",
@@ -163,6 +203,26 @@ impl Action {
             Self::ExportVideo => "Export video…",
             Self::CloseProject => "Close project",
             Self::ResetLayout => "Reset workspace layout",
+            Self::StoryboardNotes => "Edit storyboard panel notes",
+            Self::FitAnimatic => "Fit animatic timeline",
+            Self::GroupSelection => "Group",
+            Self::UngroupSelection => "Ungroup",
+            Self::NodeCorner => "Corner nodes",
+            Self::NodeSmooth => "Smooth nodes",
+            Self::NodeSymmetric => "Symmetric nodes",
+            Self::NodeAutomatic => "Automatic nodes",
+            Self::NodeConnect => "Connect endpoints",
+            Self::NodeMerge => "Merge endpoints",
+            Self::NodeOpen => "Break / Open path",
+            Self::NodeStraight => "Straight segment",
+            Self::NodeCurve => "Curve segment",
+            Self::SimplifyPath => "Simplify path…",
+            Self::SeparateFillStroke => "Separate fill / stroke",
+            Self::PreviousScene => "Previous scene",
+            Self::NextScene => "Next scene",
+            Self::PreviousPanel => "Previous storyboard panel",
+            Self::NextPanel => "Next storyboard panel",
+            Self::RestorePreview => "Restore full preview",
         }
     }
     pub fn icon(self) -> Icon {
@@ -172,9 +232,9 @@ impl Action {
             Self::Depth => Icon::Depth,
             Self::Blur => Icon::Blur,
             Self::Stage => Icon::Stage,
-            Self::Scenes => Icon::Film,
+            Self::Scenes => Icon::Scenes,
             Self::ImportMedia => Icon::Open,
-            Self::Properties => Icon::Settings,
+            Self::Properties => Icon::PropertiesPanel,
             Self::Library => Icon::Library,
             Self::AddCamera => Icon::Camera,
             Self::CameraKey => Icon::Keyframe,
@@ -183,9 +243,9 @@ impl Action {
             Self::Backward => Icon::StepBack,
             Self::Back => Icon::SendBack,
             Self::ShiftTrace => Icon::Reference,
-            Self::ExposureSheet => Icon::Layers,
+            Self::ExposureSheet => Icon::ExposureSheet,
             Self::BatchTransform => Icon::Transform,
-            Self::AnimationManager => Icon::Film,
+            Self::AnimationManager => Icon::AnimationClips,
             Self::ColorPanel => Icon::Eyedropper,
             Self::PostProcessing => Icon::Fx,
             Self::Lights => Icon::Bulb,
@@ -193,14 +253,14 @@ impl Action {
             Self::LayerObjects => Icon::Layers,
             Self::CommandHelper => Icon::CommandHelper,
             Self::PreparePreview => Icon::Play,
-            Self::CreateClip => Icon::Film,
+            Self::CreateClip => Icon::AnimationClips,
             Self::KeyAdd => Icon::KeyAdd,
             Self::BlankKey => Icon::BlankKeyAdd,
             Self::ExtendExposure => Icon::FrameExtend,
             Self::ShortenExposure => Icon::FrameShorten,
             Self::DeleteKey => Icon::KeyRemove,
             Self::FitCanvas => Icon::Fit,
-            Self::ToggleSidebar => Icon::Settings,
+            Self::ToggleSidebar => Icon::HidePanel,
             Self::Storyboard => Icon::StoryboardDraft,
             Self::StoryboardDraft => Icon::StoryboardDraft,
             Self::PropertyCurves => Icon::Tween,
@@ -210,7 +270,7 @@ impl Action {
             Self::CloneStoryboardPanel => Icon::Copy,
             Self::AddStoryboardAudio => Icon::LayerAdd,
             Self::RecordStoryboardVoice => Icon::Microphone,
-            Self::ExportStoryboardPdf => Icon::DocumentSettings,
+            Self::ExportStoryboardPdf => Icon::Pdf,
             Self::NewProject => Icon::New,
             Self::OpenProject => Icon::Open,
             Self::SaveProject => Icon::Save,
@@ -218,6 +278,26 @@ impl Action {
             Self::ExportVideo => Icon::Export,
             Self::CloseProject => Icon::Close,
             Self::ResetLayout => Icon::Fit,
+            Self::StoryboardNotes => Icon::Text,
+            Self::FitAnimatic => Icon::Fit,
+            Self::GroupSelection => Icon::FolderPlus,
+            Self::UngroupSelection => Icon::FolderRemove,
+            Self::NodeCorner => Icon::NodeCorner,
+            Self::NodeSmooth => Icon::NodeSmooth,
+            Self::NodeSymmetric => Icon::NodeSymmetric,
+            Self::NodeAutomatic => Icon::NodeAuto,
+            Self::NodeConnect => Icon::JoinNodes,
+            Self::NodeMerge => Icon::JoinNodes,
+            Self::NodeOpen => Icon::SplitNodes,
+            Self::NodeStraight => Icon::Line,
+            Self::NodeCurve => Icon::NodeSmooth,
+            Self::SimplifyPath => Icon::Simplify,
+            Self::SeparateFillStroke => Icon::Layers,
+            Self::PreviousScene => Icon::Previous,
+            Self::NextScene => Icon::Next,
+            Self::PreviousPanel => Icon::Previous,
+            Self::NextPanel => Icon::Next,
+            Self::RestorePreview => Icon::Eye,
         }
     }
 }
@@ -245,6 +325,19 @@ pub fn defaults() -> Vec<Binding> {
             Action::SaveProjectAs => bindings[index] = command("S", true),
             Action::ExportVideo => bindings[index] = command("E", true),
             Action::CloseProject => bindings[index] = command("W", false),
+            Action::GroupSelection => bindings[index] = command("G", false),
+            Action::UngroupSelection => bindings[index] = command("G", true),
+            Action::KeyAdd => bindings[index] = Binding::new("F6"),
+            Action::BlankKey => bindings[index] = Binding::new("F7"),
+            Action::ExtendExposure => bindings[index] = Binding::new("F5"),
+            Action::ShortenExposure => {
+                bindings[index] = Binding::new("F5");
+                bindings[index].shift = true;
+            }
+            Action::DeleteKey => {
+                bindings[index] = Binding::new("F6");
+                bindings[index].shift = true;
+            }
             Action::FitCanvas => bindings[index] = command("0", false),
             Action::ToggleSidebar => bindings[index] = command("P", true),
             Action::Front => bindings[index] = command("]", true),
@@ -527,6 +620,32 @@ impl Editor {
         }
     }
 
+    pub(crate) fn drawing_command_menu(&mut self, ui: &mut egui::Ui) {
+        for action in ACTIONS
+            .iter()
+            .copied()
+            .filter(|a| matches!(a.family(), 3 | 4) && !matches!(a, Action::Undo | Action::Redo))
+        {
+            let reason = self.action_unavailable(action);
+            let tip = reason
+                .map(crate::i18n::tr)
+                .map(str::to_owned)
+                .unwrap_or_else(|| self.action_tip(action));
+            if crate::design::button(
+                ui,
+                action.icon(),
+                action.name(),
+                &tip,
+                false,
+                reason.is_none(),
+            )
+            .clicked()
+            {
+                self.perform_action(action, ui.ctx());
+                ui.close();
+            }
+        }
+    }
     pub(crate) fn action_hint(&self, action: Action) -> String {
         let index = ACTIONS.iter().position(|&a| a == action).unwrap();
         let mut text = self
@@ -558,6 +677,14 @@ impl Editor {
         !self.redo.is_empty() || self.canvas.can_redo_pen()
     }
     pub(crate) fn action_shortcuts(&mut self, ctx: &egui::Context) {
+        if !ctx.input(|i| {
+            i.events
+                .iter()
+                .any(|e| matches!(e, egui::Event::Key { pressed: true, .. }))
+        }) {
+            return;
+        }
+
         if self.studio.preferences_open
             || self.studio.command_search.is_some()
             || self.studio.export.is_some()
@@ -573,7 +700,8 @@ impl Editor {
             .copied()
             .zip(&self.studio.prefs.actions)
             .find_map(|(a, b)| {
-                (self.action_unavailable(a).is_none()
+                (!b.key.is_empty()
+                    && self.action_unavailable(a).is_none()
                     && (!ctx.egui_wants_keyboard_input()
                         || b.ctrl
                             && matches!(
@@ -599,6 +727,23 @@ impl Editor {
         }
     }
     pub(crate) fn perform_action(&mut self, action: Action, ctx: &egui::Context) {
+        if (action.family() == 4
+            || matches!(
+                action,
+                Action::GroupSelection
+                    | Action::UngroupSelection
+                    | Action::PreviousScene
+                    | Action::NextScene
+                    | Action::PreviousPanel
+                    | Action::NextPanel
+                    | Action::RestorePreview
+            ))
+            && let Some(reason) = self.action_unavailable(action)
+        {
+            self.status = crate::i18n::tr(reason).into();
+            return;
+        }
+
         if matches!(action, Action::Undo | Action::Redo) {
             self.playing = false;
             self.restart_media_audio();
@@ -617,6 +762,49 @@ impl Editor {
             return;
         }
         match action {
+            Action::GroupSelection | Action::UngroupSelection => {
+                self.group_selection(action == Action::UngroupSelection)
+            }
+            Action::NodeCorner => self.node_mode(crate::node_edit::Mode::Corner),
+            Action::NodeSmooth => self.node_mode(crate::node_edit::Mode::Smooth),
+            Action::NodeSymmetric => self.node_mode(crate::node_edit::Mode::Symmetric),
+            Action::NodeAutomatic => self.node_mode(crate::node_edit::Mode::Automatic),
+            Action::NodeConnect => self.join_nodes(false),
+            Action::NodeMerge => self.join_nodes(true),
+            Action::NodeOpen => self.split_node(),
+            Action::NodeStraight => self.node_segment(true),
+            Action::NodeCurve => self.node_segment(false),
+            Action::SimplifyPath => self.begin_simplify(),
+            Action::SeparateFillStroke => self.separate_fill_stroke(),
+            Action::RestorePreview => self.restore_compositing_preview(),
+            Action::PreviousScene | Action::NextScene => {
+                let current = self.doc.extras.active_scene;
+                let next = if action == Action::NextScene {
+                    current + 1
+                } else {
+                    current.saturating_sub(1)
+                };
+                if next != current && next < self.doc.extras.scenes.len() {
+                    self.switch_scene(next);
+                }
+            }
+            Action::PreviousPanel | Action::NextPanel => {
+                if let Some(data) = self.doc.extras.storyboard.as_ref() {
+                    let current = data.panel_at(self.frame).map_or(0, |p| p.0);
+                    let next = if action == Action::NextPanel {
+                        current + 1
+                    } else {
+                        current.saturating_sub(1)
+                    };
+                    if next != current && next < data.panels.len() {
+                        self.finish_pending_pen();
+                        let data = self.doc.extras.storyboard.as_ref().unwrap();
+                        self.frame = data.panels.iter().take(next).map(|p| p.duration).sum();
+                        self.storyboard.selected_scene = Some(data.panels[next].scene);
+                        self.canvas.clear_selection();
+                    }
+                }
+            }
             Action::NewProject => self.new_document(),
             Action::OpenProject => self.open(),
             Action::SaveProject => self.save_project(false),
@@ -624,6 +812,16 @@ impl Editor {
             Action::ExportVideo => self.open_export(false),
             Action::CloseProject => self.request_close_project(),
             Action::ResetLayout => self.reset_workspace_layout(ctx),
+            Action::StoryboardNotes => {
+                if self.storyboard_active() {
+                    self.storyboard.notes_open = !self.storyboard.notes_open;
+                }
+            }
+            Action::FitAnimatic => {
+                if self.storyboard_active() {
+                    self.storyboard.fit_requested = true;
+                }
+            }
             Action::Undo => {
                 if !self.canvas.undo_pen() {
                     self.history(false);
@@ -1116,5 +1314,158 @@ mod document_command_tests {
         p.actions[ix(Action::SaveProject)].key.clear();
         migrate_defaults(&mut p);
         assert!(p.actions[ix(Action::SaveProject)].key.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod seventh_ux_tests {
+    use super::*;
+    use crate::{canvas::Tool, studio::Preferences};
+    fn editor(ctx: &egui::Context) -> Editor {
+        let mut e = Editor::new(&eframe::CreationContext::_new_kittest(ctx.clone()));
+        e.doc = crate::fresh_document();
+        e.layer = 0;
+        e.frame = 0;
+        e.hub.home = false;
+        e.studio.prefs = Preferences::default();
+        e.recovery = std::env::temp_dir().join("seventh-ux-shortcut-tests.json");
+        e.undo.clear();
+        e.redo.clear();
+        e
+    }
+    #[test]
+    fn grouping_command_preserves_selection_and_geometry_and_undoes() {
+        let ctx = egui::Context::default();
+        let mut e = editor(&ctx);
+        e.tool = Tool::Object;
+        let mark = crate::rectangle::create(
+            egui::pos2(10., 10.),
+            egui::pos2(80., 60.),
+            [10.; 4],
+            &crate::Mark {
+                fill: Some([220, 80, 30, 180]),
+                ..Default::default()
+            },
+        );
+        e.doc.layers[0].frames[0] = vec![mark.clone(), mark].into();
+        e.canvas.selected = vec![(0, 0), (0, 1)];
+        let before = serde_json::to_value(&e.doc).unwrap();
+        let mut output = ctx.run_ui(
+            egui::RawInput {
+                events: vec![egui::Event::Key {
+                    key: egui::Key::G,
+                    physical_key: None,
+                    pressed: true,
+                    repeat: false,
+                    modifiers: egui::Modifiers::COMMAND,
+                }],
+                ..Default::default()
+            },
+            |_| {
+                e.action_shortcuts(&ctx);
+                e.tool_shortcuts(&ctx);
+            },
+        );
+        output.textures_delta.clear();
+        assert_eq!(e.canvas.selected, vec![(0, 0), (0, 1)]);
+        let a = &e.doc.layers[0].frames[0];
+        assert!(a[0].style.drawing_group.is_some());
+        assert_eq!(a[0].style.drawing_group, a[1].style.drawing_group);
+        assert!(a[0].style.object_drawing);
+        e.perform_action(Action::UngroupSelection, &ctx);
+        assert!(
+            e.doc.layers[0].frames[0]
+                .iter()
+                .all(|m| m.style.drawing_group.is_none())
+        );
+        e.history(false);
+        assert!(e.doc.layers[0].frames[0][0].style.drawing_group.is_some());
+        e.history(false);
+        assert_eq!(serde_json::to_value(&e.doc).unwrap(), before);
+    }
+    #[test]
+    fn new_commands_respect_text_focus_and_report_wrong_context() {
+        let ctx = egui::Context::default();
+        let mut e = editor(&ctx);
+        e.tool = Tool::Brush;
+        assert!(e.action_unavailable(Action::NodeConnect).is_some());
+        assert!(e.action_unavailable(Action::NextPanel).is_some());
+        let before = serde_json::to_value(&e.doc).unwrap();
+        e.perform_action(Action::NodeConnect, &ctx);
+        assert_eq!(serde_json::to_value(&e.doc).unwrap(), before);
+        e.tool = Tool::Object;
+        e.doc.layers[0].frames[0] = vec![crate::Mark::default(), crate::Mark::default()].into();
+        e.canvas.selected = vec![(0, 0), (0, 1)];
+        assert!(e.action_unavailable(Action::GroupSelection).is_none());
+        let before = serde_json::to_value(&e.doc).unwrap();
+        let mut text = String::new();
+        let event = egui::Event::Key {
+            key: egui::Key::G,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::COMMAND,
+        };
+        let mut output = ctx.run_ui(Default::default(), |ui| {
+            ui.text_edit_singleline(&mut text).request_focus();
+        });
+        output.textures_delta.clear();
+        let mut output = ctx.run_ui(
+            egui::RawInput {
+                events: vec![event],
+                ..Default::default()
+            },
+            |ui| {
+                ui.text_edit_singleline(&mut text);
+                e.action_shortcuts(&ctx);
+            },
+        );
+        output.textures_delta.clear();
+        assert_eq!(serde_json::to_value(&e.doc).unwrap(), before);
+    }
+    #[test]
+    fn profile_indices_keep_legacy_actions_and_default_bindings_have_no_collisions() {
+        assert!(
+            ACTIONS[0] == Action::Undo
+                && ACTIONS[43] == Action::ExportStoryboardPdf
+                && ACTIONS[52] == Action::FitAnimatic
+        );
+        let p = Preferences::default();
+        let rows: Vec<_> = p.bindings.iter().chain(&p.actions).collect();
+        for (i, b) in rows.iter().enumerate() {
+            assert!(!rows.iter().skip(i + 1).any(|other| b.same_chord(other)));
+        }
+        assert!(ACTIONS.len() > 53);
+    }
+    #[test]
+    fn navigation_commands_follow_panel_durations_and_do_not_create_undo_entries() {
+        let ctx = egui::Context::default();
+        let mut e = editor(&ctx);
+        e.enter_storyboard();
+        e.storyboard_add_panel(true);
+        let first_duration = e.doc.extras.storyboard.as_ref().unwrap().panels[0].duration;
+        e.frame = 0;
+        e.undo.clear();
+        let before = serde_json::to_value(&e.doc).unwrap();
+        e.perform_action(Action::NextPanel, &ctx);
+        assert_eq!(e.frame, first_duration);
+        e.perform_action(Action::PreviousPanel, &ctx);
+        assert_eq!(e.frame, 0);
+        assert!(e.undo.is_empty());
+        assert_eq!(serde_json::to_value(&e.doc).unwrap(), before);
+        assert!(e.action_unavailable(Action::PreviousPanel).is_some());
+        e.exit_storyboard();
+        e.doc.extras.scenes = vec![
+            crate::animation::scene_from(&e.doc, 1, "A".into()),
+            crate::animation::scene_from(&e.doc, 2, "B".into()),
+        ]
+        .into();
+        e.doc.extras.active_scene = 0;
+        e.undo.clear();
+        e.perform_action(Action::NextScene, &ctx);
+        assert_eq!(e.doc.extras.active_scene, 1);
+        e.perform_action(Action::PreviousScene, &ctx);
+        assert_eq!(e.doc.extras.active_scene, 0);
+        assert!(e.undo.is_empty());
     }
 }

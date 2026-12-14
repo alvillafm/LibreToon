@@ -547,6 +547,12 @@ impl Editor {
         .resizable(false)
         .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
         .show(ctx, |ui| {
+            if !self.storyboard_active() {
+                ui.small(tr("Export uses enabled lights, effects and camera blur. Viewport visibility and light solo do not change output."));
+                if s.format == 1 {
+                    ui.small(tr("SVG uses supported vector filters; some lighting or effects may be approximated."));
+                }
+            }
             egui::Grid::new("export-fields")
                 .num_columns(2)
                 .show(ui, |ui| {

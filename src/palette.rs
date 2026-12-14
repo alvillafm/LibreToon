@@ -309,7 +309,7 @@ impl Editor {
                         }
                     });
                     if changed {
-                        current = color.to_array();
+                        current = color.to_srgba_unmultiplied();
                         picked = Some(color);
                     }
                 });
@@ -468,12 +468,12 @@ impl Editor {
         if let Some(color) = picked {
             if let Some((preset, index)) = panel.main {
                 let mut colors = main_colors(&self.doc, preset);
-                if colors[index] != color.to_array() {
+                if colors[index] != color.to_srgba_unmultiplied() {
                     if !panel.editing_color {
                         self.palette_checkpoint();
                     }
                     panel.editing_color = true;
-                    colors[index] = color.to_array();
+                    colors[index] = color.to_srgba_unmultiplied();
                     self.doc.extras.main_palettes.insert(preset, colors);
                     self.recover();
                 }
@@ -488,19 +488,19 @@ impl Editor {
                     .position(|entry| entry.id == id)
             {
                 let old = self.doc.extras.palette[index].color;
-                if old != color.to_array() {
+                if old != color.to_srgba_unmultiplied() {
                     if !panel.editing_color {
                         let selection = self.canvas.selected.clone();
                         self.checkpoint();
                         self.canvas.selected = selection;
                     }
                     panel.editing_color = true;
-                    self.change_linked_art(id, old, Some(color.to_array()));
+                    self.change_linked_art(id, old, Some(color.to_srgba_unmultiplied()));
                     let entry = &mut self.doc.extras.palette[index];
                     if entry.name == hex(old) {
-                        entry.name = hex(color.to_array());
+                        entry.name = hex(color.to_srgba_unmultiplied());
                     }
-                    entry.color = color.to_array();
+                    entry.color = color.to_srgba_unmultiplied();
                     self.recover();
                 }
             }
@@ -905,7 +905,7 @@ impl Editor {
         if let Some(previous) = self.studio.recent_observed {
             for (old, color) in previous.into_iter().zip(current) {
                 if old != color {
-                    self.remember_recent_color(color.to_array());
+                    self.remember_recent_color(color.to_srgba_unmultiplied());
                 }
             }
         }

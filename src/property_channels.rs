@@ -1,5 +1,4 @@
 //! Absolute property channels, independent of legacy easing.
-use crate::channel_editor::show as channel_editor;
 use crate::{Editor, Mark, shared::SharedVec};
 use eframe::egui::{self, Pos2, Vec2};
 use serde::{Deserialize, Serialize};
@@ -209,7 +208,7 @@ impl Editor {
         )
         .clicked()
         {
-            ui.data_mut(|d| d.insert_temp(egui::Id::unique("absolute-curves-open"), true));
+            self.open_property_curves();
         }
     }
     pub(crate) fn property_channels_window(&mut self, ctx: &egui::Context) {
@@ -222,17 +221,42 @@ impl Editor {
         if !open {
             return;
         }
-        let Some(&(l, m)) = self.canvas.selected.first() else {
-            return;
-        };
-        if self.doc.layers.get(l).is_none_or(|layer| {
-            layer.options.locked || layer.frames.get(self.frame).is_none_or(|f| m >= f.len())
-        }) {
+        if self.animation.graph_open {
+            ctx.data_mut(|d| d.insert_temp(open_id, false));
             return;
         }
+        if self.hub.home {
+            return;
+        }
+        let selection = (self.canvas.selected.len() == 1 && self.canvas.partial.is_empty())
+            .then(|| self.canvas.selected[0])
+            .filter(|&(l, m)| {
+                self.doc.layers.get(l).is_some_and(|layer| {
+                    !layer.options.locked
+                        && layer.frames.get(self.frame).is_some_and(|f| m < f.len())
+                })
+            });
+        let Some((l, m)) = selection else {
+            let mut timing = false;
+            egui::Window::new(crate::i18n::tr("Property Curves")).id(egui::Id::unique("absolute-curves-window")).open(&mut open).default_size([640.,460.]).show(ctx,|ui| {
+                ui.horizontal(|ui|{timing=ui.selectable_label(false,crate::i18n::tr("Timing")).clicked();let _ = ui.selectable_label(true,crate::i18n::tr("Values"));});
+                ui.heading(crate::i18n::tr("Choose an editable object"));
+                ui.label(crate::i18n::tr("Select one whole object on an unlocked layer to edit its property values."));
+                ui.small(crate::i18n::tr("For bones, pins, cameras, lights or effects, select their tool or layer and open Property Curves again."));
+            });
+            if timing {
+                open = false;
+                self.animation.graph_open = true;
+                self.animation.graph_values = false;
+                self.animation.select_property_target(0);
+            }
+            ctx.data_mut(|d| d.insert_temp(open_id, open));
+            return;
+        };
         let mut channel = ctx
             .data(|d| d.get_temp::<usize>(open_id.with("channel")))
-            .unwrap_or(0);
+            .unwrap_or(0)
+            .min(LABELS.len() - 1);
         let track = self.doc.layers[l].frames[self.frame][m].style.track;
         let object = self.doc.layers[l]
             .options
@@ -244,16 +268,38 @@ impl Editor {
         let mut object = object;
         let mut changed = false;
         let mut key_current = false;
-        egui::Window::new(crate::i18n::tr("Property curves"))
+        let mut timing = false;
+        egui::Window::new(crate::i18n::tr("Property Curves"))
+            .id(egui::Id::unique("absolute-curves-window"))
             .open(&mut open)
-            .default_size([560., 420.])
+            .default_size([640., 540.])
+            .constrain_to(ctx.content_rect().shrink(8.))
+            .max_height((ctx.content_rect().height() - 40.).max(160.))
+            .vscroll(true)
             .show(ctx, |ui| {
-                ui.label("Choose a property, then add a key at the playhead. Values are absolute.");
+                ui.horizontal(|ui| {
+                    timing = ui
+                        .selectable_label(false, crate::i18n::tr("Timing"))
+                        .clicked();
+                    let _ = ui.selectable_label(true, crate::i18n::tr("Values"));
+                });
+                ui.strong(format!(
+                    "{} · {} {}",
+                    self.doc.layers[l].name,
+                    crate::i18n::tr("Object"),
+                    m + 1
+                ));
+                ui.small(crate::i18n::tr(
+                    "Values set actual properties. Timing changes how a tween progresses.",
+                ));
+                if self.playing {
+                    ui.label(crate::i18n::tr("Pause playback to edit keys."));
+                }
                 egui::ComboBox::from_id_salt("absolute-property")
-                    .selected_text(LABELS[channel])
+                    .selected_text(crate::i18n::tr(LABELS[channel]))
                     .show_ui(ui, |ui| {
                         for (i, label) in LABELS.iter().enumerate() {
-                            ui.selectable_value(&mut channel, i, *label);
+                            ui.selectable_value(&mut channel, i, crate::i18n::tr(label));
                         }
                     });
                 key_current = crate::design::button(
@@ -262,19 +308,32 @@ impl Editor {
                     "Key at playhead",
                     "Insert or replace this property's key",
                     false,
-                    true,
+                    !self.playing,
                 )
                 .clicked();
                 let Some(c) = object.channels.iter_mut().find(|c| c.property == channel) else {
-                    ui.label("No keys for this property yet.");
+                    ui.label(crate::i18n::tr(
+                        "No keys for this property yet. Use Key at playhead to begin.",
+                    ));
                     return;
                 };
-                if c.keys.is_empty() {
-                    ui.label("No keys for this property yet.");
-                    return;
-                }
-                changed |= channel_editor(ui, c, self.frame);
+                ui.push_id((l, track, m), |ui| {
+                    ui.add_enabled_ui(!self.playing, |ui| {
+                        changed |= crate::channel_editor::show(
+                            ui,
+                            c,
+                            self.frame,
+                            crate::channel_editor::unit(LABELS[channel]),
+                        );
+                    });
+                });
             });
+        if timing {
+            open = false;
+            self.animation.graph_open = true;
+            self.animation.graph_values = false;
+            self.animation.select_property_target(0);
+        }
         ctx.data_mut(|d| {
             d.insert_temp(open_id, open);
             d.insert_temp(open_id.with("channel"), channel);
@@ -347,45 +406,115 @@ pub(crate) fn segment_editor(
     if labels.is_empty() {
         return;
     }
-    egui::CollapsingHeader::new("Property values · absolute channels").default_open(true).show(ui,|ui|{
- ui.label("Edit actual values between these animation keys. Legacy easing stays unchanged for other properties.");
- let id=ui.scope_id().with("absolute-property-index");let mut index=ui.data(|d|d.get_temp::<usize>(id)).unwrap_or(0).min(labels.len()-1);
- egui::ComboBox::from_id_salt("absolute-target-property").selected_text(&labels[index]).show_ui(ui,|ui|{for(i,name)in labels.iter().enumerate(){if !name.is_empty(){ui.selectable_value(&mut index,i,name);}}});ui.data_mut(|d|d.insert_temp(id,index));
- if labels[index].is_empty(){index=labels.iter().position(|s|!s.is_empty()).unwrap_or(0);}
- let mut enabled=curve.absolute.iter().any(|c|c.property==index);
- if ui.checkbox(&mut enabled,"Animate this property with values").changed(){if enabled{curve.absolute_span=frames.clamp(2,10000);curve.absolute.push(Channel{property:index,keys:vec![Key{frame:0,value:first[index],incoming:0.,outgoing:0.,linked:true},Key{frame:curve.absolute_span-1,value:last[index],incoming:0.,outgoing:0.,linked:true}].into(),..Default::default()});}else{curve.absolute.retain(|c|c.property!=index);}}
- let at=(phase.max(0.)*curve.absolute_span.saturating_sub(1) as f32).round() as usize;
- if let Some(c)=curve.absolute.iter_mut().find(|c|c.property==index){if crate::design::button(ui,crate::design::Icon::KeyAdd,"Key at playhead","Insert a value key at this segment frame",false,true).clicked(){let k=Key{frame:at.min(9999),value:c.sample(at).unwrap_or(first[index]),incoming:0.,outgoing:0.,linked:true};match c.keys.binary_search_by_key(&k.frame,|k|k.frame){Ok(_)=>{},Err(i)=>c.keys.insert(i,k)}}crate::channel_editor::show(ui,c,at);}
- });
+    use crate::i18n::tr;
+    if labels.iter().all(|s| s.is_empty()) {
+        ui.label(tr("Select one whole object to edit its absolute values."));
+        return;
+    }
+    ui.small(tr(
+        "Values override only enabled properties. Other properties keep their timing.",
+    ));
+    let id = ui.scope_id().with("absolute-property-index");
+    let mut index = ui
+        .data(|d| d.get_temp::<usize>(id))
+        .unwrap_or(0)
+        .min(labels.len() - 1);
+    if labels[index].is_empty() {
+        index = labels.iter().position(|s| !s.is_empty()).unwrap_or(0);
+    }
+    egui::ComboBox::from_id_salt("absolute-target-property")
+        .selected_text(tr(&labels[index]))
+        .show_ui(ui, |ui| {
+            for (i, name) in labels.iter().enumerate() {
+                if !name.is_empty() {
+                    ui.selectable_value(&mut index, i, tr(name));
+                }
+            }
+        });
+    ui.data_mut(|d| d.insert_temp(id, index));
+    let mut enabled = curve.absolute.iter().any(|c| c.property == index);
+    if ui
+        .checkbox(&mut enabled, tr("Animate this property with values"))
+        .changed()
+    {
+        if enabled {
+            curve.absolute_span = frames.clamp(2, 10000);
+            curve.absolute.push(Channel {
+                property: index,
+                keys: vec![
+                    Key {
+                        frame: 0,
+                        value: first[index],
+                        incoming: 0.,
+                        outgoing: 0.,
+                        linked: true,
+                    },
+                    Key {
+                        frame: curve.absolute_span - 1,
+                        value: last[index],
+                        incoming: 0.,
+                        outgoing: 0.,
+                        linked: true,
+                    },
+                ]
+                .into(),
+                ..Default::default()
+            });
+        } else {
+            curve.absolute.retain(|c| c.property != index);
+        }
+    }
+    let at = (phase.max(0.) * curve.absolute_span.saturating_sub(1) as f32).round() as usize;
+    if let Some(c) = curve.absolute.iter_mut().find(|c| c.property == index) {
+        if crate::design::button(
+            ui,
+            crate::design::Icon::KeyAdd,
+            "Key at playhead",
+            "Insert a value key at this segment frame",
+            false,
+            true,
+        )
+        .clicked()
+        {
+            let k = Key {
+                frame: at.min(9999),
+                value: c.sample(at).unwrap_or(first[index]),
+                incoming: 0.,
+                outgoing: 0.,
+                linked: true,
+            };
+            match c.keys.binary_search_by_key(&k.frame, |k| k.frame) {
+                Ok(_) => {}
+                Err(i) => c.keys.insert(i, k),
+            }
+        }
+        crate::channel_editor::show(ui, c, at, crate::channel_editor::unit(&labels[index]));
+    } else {
+        ui.label(tr(
+            "Enable the property to create its first two value keys.",
+        ));
+    }
 }
 
 impl Editor {
     pub(crate) fn open_property_curves(&mut self) {
-        if !self.canvas.selected.is_empty()
-            && !matches!(
-                self.tool,
-                crate::canvas::Tool::Bones
-                    | crate::canvas::Tool::Puppet
-                    | crate::canvas::Tool::Camera
-            )
-        {
-            self.studio.command_search = None;
+        self.studio.command_search = None;
+        self.animation.graph_open = false;
+        let special = match self.tool {
+            crate::canvas::Tool::Bones => Some(2),
+            crate::canvas::Tool::Puppet => Some(5),
+            crate::canvas::Tool::Camera => Some(1),
+            _ if self.doc.layers[self.layer].options.light.is_some() => Some(3),
+            _ if self.adjustment_active() => Some(4),
+            _ => None,
+        };
+        if let Some(target) = special {
+            self.animation.graph_open = true;
+            self.animation.graph_values = true;
+            self.animation.select_property_target(target);
+        } else {
             self.property_curves_requested = true;
-            return;
         }
-        self.animation.graph_open = true;
-        self.animation.select_property_target(match self.tool {
-            crate::canvas::Tool::Bones => 2,
-            crate::canvas::Tool::Puppet => 5,
-            crate::canvas::Tool::Camera => 1,
-            _ => {
-                if self.doc.layers[self.layer].options.light.is_some() {
-                    3
-                } else {
-                    4
-                }
-            }
-        });
     }
 }
 #[cfg(test)]

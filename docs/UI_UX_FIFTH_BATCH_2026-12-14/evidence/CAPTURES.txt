@@ -1,0 +1,22 @@
+warning: hard linking files in the incremental compilation cache failed. copying files instead. consider moving the cache directory to a file system which supports hard linking in session dir `\\?\C:\Users\alvar\Documents\Codex\2026-10-29\hol\outputs\LibreToon\target\debug\incremental\libretoon-3hr1zl9sslcl4\s-hp2mwtbj92-097bq4e-working`
+
+warning: `libretoon` (bin "libretoon" test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.61s
+     Running unittests src\main.rs (target\debug\deps\libretoon-991bf09d36db4c54.exe)
+
+running 1 test
+brush-basics: logical [1366.0 900.0], scale 1, canvas [[76.0 146.0] - [1017.7 640.0]]
+mixed-selection: logical [1366.0 900.0], scale 1, canvas [[76.0 146.0] - [1017.7 640.0]]
+corner-focus: logical [1366.0 1100.0], scale 1, canvas [[76.0 146.0] - [1017.7 840.0]]
+delete-preview: logical [1366.0 900.0], scale 1, canvas [[76.0 146.0] - [1017.7 640.0]]
+mixed-light: logical [1366.0 900.0], scale 1, canvas [[76.0 146.0] - [1017.7 640.0]]
+width-controls: logical [1366.0 900.0], scale 1, canvas [[76.0 146.0] - [1017.7 640.0]]
+rectangle-corners: logical [1024.0 900.0], scale 1, canvas [[76.0 146.0] - [768.0 640.0]]
+node-controls: logical [1366.0 900.0], scale 1, canvas [[76.0 146.0] - [1017.7 640.0]]
+fill-trim: logical [1366.0 900.0], scale 1, canvas [[76.0 146.0] - [1017.7 640.0]]
+bucket-scope: logical [1024.0 900.0], scale 1, canvas [[76.0 146.0] - [768.0 640.0]]
+text-compact: logical [1024.0 900.0], scale 1, canvas [[76.0 146.0] - [768.0 640.0]]
+test ux::visual_qa::fifth_ux_visual_qa ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 713 filtered out; finished in 19.86s
+

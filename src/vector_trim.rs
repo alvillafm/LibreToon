@@ -77,14 +77,45 @@ fn key(e: &Editor) -> [usize; 8] {
 }
 impl Editor {
     pub(crate) fn vector_trim_properties(&mut self, ui: &mut egui::Ui) {
-        crate::design::category(ui, "Vector trim");
-        ui.checkbox(
-            &mut self.vector_trim.remove_fill,
-            crate::i18n::tr("Remove fill regions"),
-        );
-        ui.small(crate::i18n::tr(
-            "Alt + click removes a closed fill region on the active layer. Outlines are preserved.",
+        use crate::i18n::tr;
+        crate::design::category(ui, "Trim mode");
+        ui.horizontal_wrapped(|ui| {
+            ui.selectable_value(
+                &mut self.vector_trim.remove_fill,
+                false,
+                tr("Trim stroke segments"),
+            );
+            ui.selectable_value(
+                &mut self.vector_trim.remove_fill,
+                true,
+                tr("Remove fill region"),
+            );
+        });
+        let fill = self.vector_trim.remove_fill || ui.input(|i| i.modifiers.alt);
+        ui.strong(tr(if fill {
+            "Current action: remove fill region"
+        } else {
+            "Current action: trim stroke segment"
+        }));
+        if fill {
+            ui.small(format!(
+                "{} · {}",
+                tr("Active layer only"),
+                self.doc.layers[self.layer].name
+            ));
+            ui.small(tr(
+                "Click a closed region to remove its fill. Original outlines are preserved.",
+            ));
+        } else {
+            ui.small(tr("Targets visible unlocked layers. Click the red segment to remove it; fills are preserved."));
+        }
+        ui.small(tr(
+            "Alt temporarily switches to fill removal. Red previews the part that will be removed.",
         ));
+        ui.collapsing(tr("Which selection or cut tool?"),|ui|{
+            ui.label(tr("Selection: drag any area, then Delete to remove only selected fragments. Object Selection keeps whole shapes and local groups together."));
+            ui.label(tr("Vector Trim uses existing intersections or closed regions. It does not merge shapes or replace free-area selection."));
+        });
     }
     fn trim_fill_candidate(&mut self, pointer: Pos2, base: View) {
         self.vector_trim.fill_hovered = false;

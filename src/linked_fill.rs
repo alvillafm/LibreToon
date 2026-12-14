@@ -242,6 +242,140 @@ pub(crate) fn refresh(marks: &mut SharedVec<Mark>) -> usize {
     failures
 }
 
+#[derive(Default)]
+struct SourceReport {
+    indices: Vec<usize>,
+    missing: usize,
+    ambiguous: usize,
+    changed: usize,
+}
+fn inspect_sources(marks: &[Mark], link: &Boundary) -> SourceReport {
+    let mut by_id = std::collections::HashMap::<u64, Vec<usize>>::new();
+    for (i, m) in marks.iter().enumerate().filter(|(_, m)| eligible(m)) {
+        if let Some(id) = m.style.boundary_id {
+            by_id.entry(id).or_default().push(i);
+        }
+    }
+    let mut report = SourceReport::default();
+    for (id, hash) in &link.sources {
+        match by_id.get(id).map(Vec::as_slice) {
+            None | Some([]) => report.missing += 1,
+            Some([index]) => {
+                report.indices.push(*index);
+                report.changed += usize::from(geometry(&marks[*index]) != *hash);
+            }
+            Some(_) => report.ambiguous += 1,
+        }
+    }
+    report
+}
+#[derive(Clone)]
+struct SourcePreview {
+    owner: std::path::PathBuf,
+    layer: usize,
+    frame: usize,
+    identity: usize,
+    ids: SharedVec<usize>,
+    selection: Vec<(usize, usize)>,
+}
+impl crate::Editor {
+    fn linked_source_diagnostics_ui(&mut self, ui: &mut eframe::egui::Ui) {
+        use crate::i18n::tr;
+        let Some((l, m)) = self.canvas.selected.iter().copied().find(|&(l, m)| {
+            self.doc
+                .layers
+                .get(l)
+                .and_then(|l| l.frames.get(self.frame))
+                .and_then(|f| f.get(m))
+                .is_some_and(|m| m.style.fill_boundary.is_some())
+        }) else {
+            return;
+        };
+        if crate::design::button(
+            ui,
+            crate::design::Icon::Info,
+            "Inspect linked outline",
+            "Check source references of the first linked fill and highlight its source paths",
+            false,
+            true,
+        )
+        .clicked()
+        {
+            let marks = &self.doc.layers[l].frames[self.frame];
+            let link = marks[m].style.fill_boundary.as_deref().unwrap();
+            let report = inspect_sources(marks, link);
+            self.status = format!(
+                "{}: {} · {}: {} · {}: {} · {}: {}",
+                tr("Outline sources"),
+                link.sources.len(),
+                tr("Missing"),
+                report.missing,
+                tr("Ambiguous"),
+                report.ambiguous,
+                tr("Changed"),
+                report.changed
+            );
+            let preview = SourcePreview {
+                owner: self.recovery.clone(),
+                layer: l,
+                frame: self.frame,
+                identity: marks.identity(),
+                ids: report.indices.into(),
+                selection: self.canvas.selected.clone(),
+            };
+            ui.data_mut(|d| {
+                d.insert_temp(eframe::egui::Id::unique("linked-source-preview"), preview)
+            });
+        }
+        ui.small(tr("Checks source references, not whether the region is closed. Select fill and outline to relink; Shift+Bucket recalculates a region."));
+        let key = eframe::egui::Id::unique("linked-source-preview");
+        if ui.data(|d| d.get_temp::<SourcePreview>(key)).is_some()
+            && ui.small_button(tr("Hide outline sources")).clicked()
+        {
+            ui.data_mut(|d| d.remove::<SourcePreview>(key));
+        }
+    }
+    pub(crate) fn paint_linked_sources(
+        &self,
+        ctx: &eframe::egui::Context,
+        p: &eframe::egui::Painter,
+        base: crate::canvas::View,
+        state: &crate::canvas::Canvas,
+    ) {
+        let Some(preview) = ctx.data(|d| {
+            d.get_temp::<SourcePreview>(eframe::egui::Id::unique("linked-source-preview"))
+        }) else {
+            return;
+        };
+        if preview.owner != self.recovery
+            || preview.frame != self.frame
+            || preview.selection != state.selected
+        {
+            return;
+        }
+        let Some(layer) = self.doc.layers.get(preview.layer) else {
+            return;
+        };
+        let marks = &layer.frames[self.frame];
+        if marks.identity() != preview.identity || !layer.visible {
+            return;
+        }
+        let view = self.camera_depth_view(base, preview.layer);
+        for &i in preview.ids.iter().take(128) {
+            if let Some(mark) = marks.get(i) {
+                let mut ghost = crate::inspector_ux::overlay_geometry(
+                    mark,
+                    crate::themes::accent().to_srgba_unmultiplied(),
+                    None,
+                );
+                ghost.stroke = true;
+                ghost.width += 2. / view.scale.abs().max(0.001);
+                crate::canvas::paint_mark(p, &ghost, view, false, false, None);
+            }
+        }
+    }
+}
+
 impl crate::Editor {
     fn selected_fill_outline(&self) -> Option<(usize, usize, Option<usize>)> {
         if self.playing || !self.canvas.partial.is_empty() {
@@ -328,6 +462,7 @@ impl crate::Editor {
                 linked
             ));
         }
+        self.linked_source_diagnostics_ui(ui);
         if self.selected_fill_outline().is_some()
             && crate::design::button(
                 ui,
@@ -397,6 +532,27 @@ mod tests {
                 }
             }
         }
+    }
+    #[test]
+    fn source_diagnostics_are_read_only_and_distinguish_missing_ambiguous_and_changed() {
+        let mut marks = drawing();
+        let link = marks[0].style.fill_boundary.as_deref().unwrap().clone();
+        let before = marks.clone();
+        let report = inspect_sources(&marks, &link);
+        assert_eq!(report.indices.len(), 4);
+        assert_eq!(
+            (report.missing, report.ambiguous, report.changed),
+            (0, 0, 0)
+        );
+        assert!(marks == before);
+        marks[1].points[0][0] += 5.;
+        assert_eq!(inspect_sources(&marks, &link).changed, 1);
+        let duplicate = marks[1].clone();
+        marks.push(duplicate);
+        assert_eq!(inspect_sources(&marks, &link).ambiguous, 1);
+        marks.remove(1);
+        marks.pop();
+        assert_eq!(inspect_sources(&marks, &link).missing, 1);
     }
     #[test]
     fn a_stroke_added_to_a_linked_fill_survives_boundary_updates() {

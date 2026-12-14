@@ -350,7 +350,8 @@ impl Editor {
                     nonce,
                 )))
                 .open(&mut open)
-                .collapsible(false)
+                .collapsible(true)
+                .constrain_to(ctx.content_rect())
                 .resizable(true)
                 .default_pos(Pos2::new(reference.position[0], reference.position[1]))
                 .default_size(Vec2::new(reference.size[0], reference.size[1]))

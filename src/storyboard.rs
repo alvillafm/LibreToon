@@ -38,6 +38,9 @@ pub(crate) struct State {
     pub(crate) drag: Option<u64>,
     pub(crate) zoom: f32,
     pub(crate) selected_scene: Option<u64>,
+    pub(crate) notes_open: bool,
+    pub(crate) pdf: Option<crate::storyboard_pdf::Dialog>,
+    pub(crate) fit_requested: bool,
     pub(crate) scroll: f32,
     pub(crate) gesture: Option<crate::storyboard_timeline::Gesture>,
     pub(crate) recording: Option<crate::voice_recording::Recorder>,
@@ -363,6 +366,12 @@ impl Editor {
         let Some(f) = data.reference_frame(scene, self.frame) else {
             return;
         };
+        let mut draft_painter = painter.clone();
+        draft_painter.multiply_opacity(if self.studio.prefs.storyboard_draft_opacity.is_finite() {
+            self.studio.prefs.storyboard_draft_opacity.clamp(0., 1.)
+        } else {
+            0.25
+        });
         for layer in &data.layers {
             if layer.visible {
                 for mark in crate::animation::marks(layer, f).iter() {
@@ -370,10 +379,9 @@ impl Editor {
                     let matrix = crate::folder_groups::matrix(&data.folders, layer.options.folder);
                     mark = crate::folder_groups::mark(&mark, matrix);
                     if mark.style.media_image.is_some() {
-                        mark.color[3] = (f32::from(mark.color[3]) * 0.25).round() as u8;
-                        self.paint_media_image(painter, view, &mark);
+                        self.paint_media_image(&draft_painter, view, &mark);
                     } else {
-                        crate::paint::draw(painter, &mark, view, true, false, None);
+                        crate::paint::draw(&draft_painter, &mark, view, false, false, None);
                     }
                 }
             }

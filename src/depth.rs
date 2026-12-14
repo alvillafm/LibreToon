@@ -818,6 +818,8 @@ impl Editor {
             .id(egui::Id::unique("layer-depth"))
             .open(&mut open)
             .default_size([740., 600.])
+            .constrain_to(ctx.content_rect())
+            .max_height((ctx.content_rect().height() - 30.).max(180.))
             .vscroll(true)
             .resizable(true)
             .show(ctx, |ui| {

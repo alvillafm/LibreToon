@@ -1,0 +1,32 @@
+Downloading official clamav-1.5.5.macos.universal.pkg and verifying SHA-256
+Downloading official clamav-1.5.5.macos.universal.pkg and verifying SHA-256
+Installing verified ClamAV package
+Downloading official clamav-1.5.5.macos.universal.pkg and verifying SHA-256
+Installing verified ClamAV package
+Downloading official clamav-1.5.5.macos.universal.pkg and verifying SHA-256
+Installing verified ClamAV package
+Downloading official clamav-1.5.5.macos.universal.pkg and verifying SHA-256
+Installing verified ClamAV package
+Installed checksum-verified official ClamAV 1.5.5 (Intel + Apple Silicon)
+Downloading official clamav-1.5.5.macos.universal.pkg and verifying SHA-256
+Installing verified ClamAV package
+Installed checksum-verified official ClamAV 1.5.5 (Intel + Apple Silicon)
+Downloading official clamav-1.5.5.macos.universal.pkg and verifying SHA-256
+Installing verified ClamAV package
+Installed checksum-verified official ClamAV 1.5.5 (Intel + Apple Silicon)
+..................GitHub API example/repo/releases/1: transient network failure (HTTP Error 503: unavailable); retry 2/4 in 2s
+..Download https://example.test/tool: transient network failure (IncompleteRead(0 bytes read, 500 more expected)); retry 2/4 in 2s
+.Download https://example.test/tool: transient network failure (offline); retry 2/4 in 2s
+Download https://example.test/tool: transient network failure (offline); retry 3/4 in 4s
+Download https://example.test/tool: transient network failure (offline); retry 4/4 in 8s
+.Download https://example.test/tool: transient network failure (body interrupted); retry 2/4 in 2s
+..Download https://example.test/tool: transient network failure (read timed out); retry 2/4 in 2s
+.............
+----------------------------------------------------------------------
+Ran 37 tests in 2.301s
+
+OK
+ClamAV: ClamAV 1.5.4/28194/Sat Dec 12 08:57:47 2026; database age 58.0 hours; freshness policy: freshclam-current-daily-version
+ClamAV: ClamAV 1.4.3/123/Mon Dec 14 18:57:47 2026; database age 0.0 hours; freshness policy: recent-build
+ClamAV: ClamAV 1.4.3/123/Mon Dec 14 18:57:47 2026; database age 0.0 hours; freshness policy: recent-build
+ClamAV: ClamAV 1.5.4/123/Mon Dec 14 18:57:47 2026; database age 0.0 hours; freshness policy: recent-build

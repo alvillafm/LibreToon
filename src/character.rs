@@ -2336,7 +2336,7 @@ impl Editor {
         let mut edits = Vec::new();
         let mut motion_edits = Vec::new();
         egui::CollapsingHeader::new(tr("Face Controls"))
-            .default_open(true)
+            .default_open(false)
             .show(ui, |ui| {
                 let link_id = ui.scope_id().with("link-brows");
                 let mut linked = ui
@@ -2601,8 +2601,11 @@ impl Editor {
             .min_size(egui::vec2(160., 120.))
             .movable(true)
             .resizable(true)
-            .collapsible(false)
+            .collapsible(true)
             .show(ctx, |ui| {
+                ui.small(tr(
+                    "Pose controls · edits create keys at the current frame.",
+                ));
                 egui::ScrollArea::vertical()
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
@@ -4886,6 +4889,18 @@ impl Editor {
         let art_frame = self.frame;
         ui.vertical_centered(|ui| {
             ui.strong(tr("Character Tools"));
+            let (mode, detail) = self.rig_mode_description();
+            ui.label(tr(
+                if !self.rigging.edit_character_bones && self.rigging.test_character_pose.is_none()
+                {
+                    "Editing artwork"
+                } else {
+                    mode
+                },
+            ));
+            if self.rigging.test_character_pose.is_some() || self.rigging.edit_character_bones {
+                ui.small(tr(detail));
+            }
             ui.separator();
             ui.horizontal_wrapped(|ui| {
                 ui.label(tr("Mode"));

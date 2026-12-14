@@ -129,6 +129,8 @@ pub(crate) struct Track {
     #[serde(default)]
     hidden: bool,
     #[serde(default)]
+    solo: bool,
+    #[serde(default)]
     locked: bool,
 }
 
@@ -141,10 +143,21 @@ pub(crate) fn empty_audio_track(name: String) -> Track {
         slot: 0,
         depth: Default::default(),
         hidden: false,
+        solo: false,
         locked: false,
     }
 }
+/// Mute always wins; solo applies consistently to playback and export.
+pub(crate) fn audible_tracks(tracks: &[Track]) -> impl Iterator<Item = &Track> {
+    let solo = tracks.iter().any(|t| t.kind == Kind::Audio && t.solo);
+    tracks
+        .iter()
+        .filter(move |t| t.enabled_audio() && (!solo || t.solo))
+}
 impl Track {
+    pub(crate) fn enabled_audio(&self) -> bool {
+        self.kind == Kind::Audio && !self.hidden
+    }
     pub(crate) fn timeline_end(&self) -> usize {
         self.clips
             .iter()
@@ -395,6 +408,7 @@ pub(crate) fn imported_sound_track(
         slot: 0,
         depth: Default::default(),
         hidden: false,
+        solo: false,
         locked: false,
     })
 }
@@ -1482,6 +1496,7 @@ impl Editor {
                 clips: Default::default(),
                 slot: 0,
                 hidden: false,
+                solo: false,
                 locked: false,
             });
             tracks.len() - 1
@@ -1633,6 +1648,23 @@ impl Editor {
         }
     }
 
+    pub(crate) fn toggle_audio_solo(&mut self, index: usize) {
+        if self.storyboard.recording.is_some()
+            || self
+                .doc
+                .extras
+                .media
+                .tracks
+                .get(index)
+                .is_none_or(|t| t.kind != Kind::Audio)
+        {
+            return;
+        }
+        self.checkpoint();
+        self.doc.extras.media.tracks[index].solo ^= true;
+        self.restart_media_audio();
+        self.recover();
+    }
     pub(crate) fn media_track_ui(
         &mut self,
         ui: &mut egui::Ui,
@@ -1647,6 +1679,7 @@ impl Editor {
         let Some(track) = tracks.get(t) else {
             return;
         };
+        let editable = !track.locked && self.storyboard.recording.is_none();
         let original_clip = ui.clip_rect();
         let label = Rect::from_min_size(
             Pos2::new(original_clip.left(), row.top()),
@@ -1668,11 +1701,30 @@ impl Editor {
         ));
         let frame_at = |pos: Pos2| ((pos.x - row.left() - width) / cell).floor().max(0.) as usize;
         let title = ui.interact(
-            Rect::from_min_size(label.min, Vec2::new(width - 55., row.height())),
+            Rect::from_min_size(label.min, Vec2::new(width - 78., row.height())),
             ui.scope_id().with(("media-row-title", track.id)),
             Sense::click_and_drag(),
         );
-        if !track.locked && title.drag_started_by(egui::PointerButton::Primary) {
+        title.clone().on_hover_text(format!(
+            "{} · {} · {}",
+            track.name,
+            tr(if track.hidden {
+                "Muted / hidden: excluded from playback and export"
+            } else if track.kind == Kind::Audio
+                && tracks.iter().any(|t| t.kind == Kind::Audio && t.solo)
+                && !track.solo
+            {
+                "Excluded by solo on another track"
+            } else {
+                "Enabled for playback and export"
+            }),
+            tr(if track.locked {
+                "Locked: clips cannot be edited"
+            } else {
+                "Unlocked: drag clips or their edges to edit"
+            })
+        ));
+        if editable && title.drag_started_by(egui::PointerButton::Primary) {
             title.dnd_set_drag_payload(MediaTrackDrag(t));
         }
         let mut delete_track = false;
@@ -1682,17 +1734,17 @@ impl Editor {
                 .data_mut(|data| data.get_temp::<String>(key))
                 .unwrap_or_else(|| track.name.clone());
             ui.label(tr("Renombrar"));
-            let edit = ui.add_enabled(!track.locked, egui::TextEdit::singleline(&mut name));
+            let edit = ui.add_enabled(editable, egui::TextEdit::singleline(&mut name));
             ui.data_mut(|data| data.insert_temp(key, name.clone()));
             if ui
                 .add_enabled(
-                    !track.locked && !name.trim().is_empty() && name.trim() != track.name,
+                    editable && !name.trim().is_empty() && name.trim() != track.name,
                     egui::Button::new(tr("Renombrar")),
                 )
                 .clicked()
                 || (edit.lost_focus()
                     && ui.input(|i| i.key_pressed(egui::Key::Enter))
-                    && !track.locked
+                    && editable
                     && !name.trim().is_empty())
             {
                 self.checkpoint();
@@ -1700,8 +1752,48 @@ impl Editor {
                 self.recover();
                 ui.close();
             }
+            if track.kind == Kind::Audio
+                && ui
+                    .button(tr(if track.hidden {
+                        "Unmute audio track"
+                    } else {
+                        "Mute audio track"
+                    }))
+                    .clicked()
+            {
+                self.checkpoint();
+                self.doc.extras.media.tracks[t].hidden = !track.hidden;
+                self.restart_media_audio();
+                self.recover();
+                ui.close();
+            }
+            if track.kind == Kind::Audio
+                && ui
+                    .button(tr(if track.solo {
+                        "Unsolo audio track"
+                    } else {
+                        "Solo audio track"
+                    }))
+                    .clicked()
+            {
+                self.toggle_audio_solo(t);
+                ui.close();
+            }
             if ui
-                .add_enabled(!track.locked, egui::Button::new(tr("Borrar pista")))
+                .button(tr(if track.locked {
+                    "Unlock clip editing"
+                } else {
+                    "Lock clip editing"
+                }))
+                .clicked()
+            {
+                self.checkpoint();
+                self.doc.extras.media.tracks[t].locked = !track.locked;
+                self.recover();
+                ui.close();
+            }
+            if ui
+                .add_enabled(editable, egui::Button::new(tr("Borrar pista")))
                 .clicked()
             {
                 delete_track = true;
@@ -1728,13 +1820,18 @@ impl Editor {
         });
         ui.painter()
             .rect_filled(row, 3., color.gamma_multiply(0.45));
-        ui.painter().text(
-            label.left_center() + Vec2::new(28., 0.),
-            egui::Align2::LEFT_CENTER,
-            &track.name,
-            egui::FontId::proportional(12.),
-            Color32::WHITE,
-        );
+        ui.painter()
+            .with_clip_rect(
+                Rect::from_min_max(label.min, Pos2::new(label.right() - 55., label.bottom()))
+                    .intersect(original_clip),
+            )
+            .text(
+                label.left_center() + Vec2::new(28., 0.),
+                egui::Align2::LEFT_CENTER,
+                &track.name,
+                egui::FontId::proportional(12.),
+                crate::themes::palette().text,
+            );
         crate::design::draw(
             ui.painter(),
             Rect::from_center_size(label.left_center() + Vec2::new(16., 0.), Vec2::splat(17.)),
@@ -1743,22 +1840,28 @@ impl Editor {
             } else {
                 crate::design::Icon::Audio
             },
-            Color32::WHITE,
+            crate::themes::palette().text,
         );
         for (column, glyph, active) in [
             (
                 0,
                 if track.hidden {
                     crate::design::Icon::EyeOff
+                } else if track.kind == Kind::Audio {
+                    crate::design::Icon::Audio
                 } else {
                     crate::design::Icon::Eye
                 },
                 track.hidden,
             ),
             (1, crate::design::Icon::Lock, track.locked),
+            (2, crate::design::Icon::Audio, track.solo),
         ] {
+            if column == 2 && track.kind != Kind::Audio {
+                continue;
+            }
             let rect = Rect::from_center_size(
-                label.left_center() + Vec2::new(width - 42. + column as f32 * 23., 0.),
+                label.left_center() + Vec2::new(width - 65. + column as f32 * 23., 0.),
                 Vec2::splat(20.),
             );
             let response = ui.interact(
@@ -1766,29 +1869,67 @@ impl Editor {
                 ui.scope_id().with(("media-state", track.id, column)),
                 Sense::click(),
             );
-            crate::design::draw(
-                ui.painter(),
-                rect.shrink(3.),
-                glyph,
-                if active {
-                    crate::themes::accent()
-                } else {
-                    Color32::WHITE
-                },
-            );
+            response.widget_info(|| {
+                egui::WidgetInfo::selected(
+                    egui::Role::Button,
+                    true,
+                    active,
+                    tr(match column {
+                        0 => "Mute / show track",
+                        1 => "Lock clip editing",
+                        _ => "Solo audio track",
+                    }),
+                )
+            });
+            if column == 2 {
+                ui.painter().text(
+                    rect.center(),
+                    egui::Align2::CENTER_CENTER,
+                    "S",
+                    egui::FontId::proportional(12.),
+                    if active {
+                        crate::themes::accent()
+                    } else {
+                        crate::themes::palette().text
+                    },
+                );
+            } else {
+                crate::design::draw(
+                    ui.painter(),
+                    rect.shrink(3.),
+                    glyph,
+                    if active {
+                        crate::themes::accent()
+                    } else {
+                        crate::themes::palette().text
+                    },
+                );
+            }
             if response
-                .on_hover_text(if column == 0 {
-                    tr("Mostrar u ocultar pista")
+                .on_hover_text(if column == 2 {
+                    tr("Solo audio track: only solo tracks play and export; mute still wins")
+                } else if column == 0 {
+                    tr(if track.kind == Kind::Audio {
+                        if track.hidden {
+                            "Unmute audio track"
+                        } else {
+                            "Mute audio track: excluded from playback and export"
+                        }
+                    } else {
+                        "Mostrar u ocultar pista"
+                    })
                 } else {
-                    tr("Bloquear o desbloquear pista")
+                    tr("Lock clip editing: playback is unchanged")
                 })
                 .clicked()
             {
                 self.checkpoint();
                 if column == 0 {
                     self.doc.extras.media.tracks[t].hidden = !track.hidden;
-                } else {
+                } else if column == 1 {
                     self.doc.extras.media.tracks[t].locked = !track.locked;
+                } else {
+                    self.doc.extras.media.tracks[t].solo = !track.solo;
                 }
                 self.restart_media_audio();
                 self.recover();
@@ -1807,7 +1948,7 @@ impl Editor {
             && let Some(pos) = ui.input(|i| i.pointer.interact_pos())
         {
             let frame = frame_at(pos).min(total - 1);
-            let valid = !track.locked
+            let valid = editable
                 && self
                     .doc
                     .extras
@@ -1831,7 +1972,7 @@ impl Editor {
                 valid,
             );
         }
-        if !track.locked
+        if editable
             && egui::DragAndDrop::has_payload_of_type::<MediaDrag>(ui.ctx())
             && let Some(asset) = row_response.dnd_release_payload::<MediaDrag>()
         {
@@ -1840,10 +1981,15 @@ impl Editor {
                 .map_or(self.frame, frame_at);
             self.place_media(asset.0, frame.min(total - 1), Some(track.id));
         }
+        let clip_height = if track.kind == Kind::Audio {
+            (row.height() - 4.).max(22.)
+        } else {
+            22.
+        };
         for (c, clip) in track.clips.iter().enumerate() {
             let rect = Rect::from_min_size(
                 row.min + Vec2::new(width + clip.start as f32 * cell, 1.),
-                Vec2::new(clip.length as f32 * cell, 22.),
+                Vec2::new(clip.length as f32 * cell, clip_height),
             );
             let clip_id = ui.scope_id().with((track.id, c));
             let dragging = ui
@@ -1874,6 +2020,21 @@ impl Editor {
             };
 
             let response = ui.interact(rect, clip_id, Sense::click_and_drag());
+            response.clone().on_hover_text(format!(
+                "{}\n{} {} fr ({:.2} s) · {} {} fr ({:.2} s)\n{}",
+                name,
+                tr("Start"),
+                clip.start + 1,
+                clip.start as f32 / self.doc.fps.max(1) as f32,
+                tr("Duration"),
+                clip.length,
+                clip.length as f32 / self.doc.fps.max(1) as f32,
+                tr("Drag to move · drag edges to trim · right-click for clip settings")
+            ));
+            if self.storyboard_active() && response.dragged() {
+                let frame = ui.ctx().cumulative_frame_nr();
+                ui.data_mut(|d| d.insert_temp(egui::Id::unique("storyboard-media-drag"), frame));
+            }
             let grab = response.id.with("clip-edge");
             if response.clicked()
                 && let Some(pos) = response.interact_pointer_pos()
@@ -1893,7 +2054,7 @@ impl Editor {
                     egui::CursorIcon::Grab
                 });
             }
-            if response.drag_started_by(egui::PointerButton::Primary) && !track.locked {
+            if response.drag_started_by(egui::PointerButton::Primary) && editable {
                 let origin = ui
                     .input(|i| i.pointer.press_origin())
                     .unwrap_or(rect.center());
@@ -1971,6 +2132,7 @@ impl Editor {
                         }
                         self.recover();
                     } else {
+                        self.status=tr("Clip placement rejected: choose an unlocked compatible track without overlapping clips.").into();
                         preview = clip.clone();
                         preview_y = row.top();
                     }
@@ -1981,7 +2143,7 @@ impl Editor {
                     row.left() + width + preview.start as f32 * cell,
                     preview_y + 1.,
                 ),
-                Vec2::new(preview.length as f32 * cell, 22.),
+                Vec2::new(preview.length as f32 * cell, clip_height),
             );
             if dragging {
                 let painter = ui.painter().clone().with_layer_id(egui::LayerId::new(
@@ -2025,19 +2187,52 @@ impl Editor {
                     valid_preview,
                 );
             }
-            if track.kind == Kind::Audio {
-                draw_waveform(ui, display, &peaks, &preview, self.doc.fps);
-            }
+            let label_rect = if track.kind == Kind::Audio {
+                let header = Rect::from_min_max(
+                    display.min,
+                    Pos2::new(display.right(), display.top() + 17.),
+                );
+                ui.painter()
+                    .rect_filled(header, 2., crate::themes::palette().raised);
+                draw_waveform(
+                    ui,
+                    Rect::from_min_max(Pos2::new(display.left(), header.bottom()), display.max),
+                    &peaks,
+                    &preview,
+                    self.doc.fps,
+                );
+                header
+            } else {
+                display
+            };
             ui.painter()
                 .with_clip_rect(display.intersect(ui.clip_rect()))
                 .text(
-                    display.left_center() + Vec2::new(7., 0.),
+                    label_rect.left_center() + Vec2::new(7., 0.),
                     egui::Align2::LEFT_CENTER,
-                    name,
+                    &name,
                     egui::FontId::proportional(12.),
-                    Color32::WHITE,
+                    if track.kind == Kind::Audio {
+                        crate::themes::palette().text
+                    } else {
+                        Color32::WHITE
+                    },
                 );
             response.context_menu(|ui| {
+                ui.strong(&name);
+                ui.label(format!(
+                    "{} {} fr · {:.2} s",
+                    tr("Start"),
+                    clip.start + 1,
+                    clip.start as f32 / self.doc.fps.max(1) as f32
+                ));
+                ui.label(format!(
+                    "{} {} fr · {:.2} s",
+                    tr("Duration"),
+                    clip.length,
+                    clip.length as f32 / self.doc.fps.max(1) as f32
+                ));
+                ui.separator();
                 if track.kind == Kind::Audio {
                     if crate::design::button(
                         ui,
@@ -2054,7 +2249,7 @@ impl Editor {
                         ui.close();
                     }
                 }
-                if !track.locked {
+                if editable {
                     let split = self.frame > clip.start && self.frame < clip.start + clip.length;
                     if ui
                         .add_enabled(split, egui::Button::new(tr("Split clip at playhead")))
@@ -2101,6 +2296,10 @@ impl Editor {
                                         .range(0..=clip.length)
                                         .update_while_editing(false),
                                 );
+                                ui.small(format!(
+                                    "{:.2} s",
+                                    *duration as f32 / self.doc.fps.max(1) as f32
+                                ));
                             });
                         }
                         if mix != clip.audio {
@@ -2111,7 +2310,7 @@ impl Editor {
                         }
                     }
                 }
-                if track.kind == Kind::Video && !track.locked {
+                if track.kind == Kind::Video && editable {
                     if ui.button(tr("Transformar vídeo")).clicked() {
                         self.frame = clip.start.min(total - 1);
                         self.playing = false;
@@ -2150,7 +2349,7 @@ impl Editor {
                     }
                 }
                 if ui
-                    .add_enabled(!track.locked, egui::Button::new(tr("Borrar clip")))
+                    .add_enabled(editable, egui::Button::new(tr("Borrar clip")))
                     .clicked()
                 {
                     self.delete_media_clip(track.id, c);
@@ -2512,13 +2711,7 @@ pub(crate) fn audio_export(
     for scene_index in 0..doc.extras.scenes.len().max(1) {
         let scene = crate::animation::scene_doc(doc, scene_index);
         let scene_end = scene_start + scene.layers[0].frames.len();
-        for track in scene
-            .extras
-            .media
-            .tracks
-            .iter()
-            .filter(|track| track.kind == Kind::Audio && !track.hidden)
-        {
+        for track in audible_tracks(&scene.extras.media.tracks) {
             for clip in &track.clips {
                 let start = scene_start.saturating_add(clip.start);
                 let from = start.max(first);
@@ -2901,13 +3094,7 @@ impl Editor {
         for index in 0..doc.extras.scenes.len().max(1) {
             let scene = crate::animation::scene_doc(doc, index);
             plan.push(scene.layers[0].frames.len() as u64);
-            for track in scene
-                .extras
-                .media
-                .tracks
-                .iter()
-                .filter(|track| track.kind == Kind::Audio && !track.hidden)
-            {
+            for track in audible_tracks(&scene.extras.media.tracks) {
                 plan.extend([track.id, track.clips.len() as u64]);
                 for clip in &track.clips {
                     plan.extend([
@@ -2983,14 +3170,8 @@ impl Editor {
         if self.media.audio.preparing.is_none() {
             let last = crate::animation::movie_count(&doc);
             let has_audio = (0..doc.extras.scenes.len().max(1)).any(|index| {
-                crate::animation::scene_doc(&doc, index)
-                    .extras
-                    .media
-                    .tracks
-                    .iter()
-                    .any(|track| {
-                        track.kind == Kind::Audio && !track.hidden && !track.clips.is_empty()
-                    })
+                audible_tracks(&crate::animation::scene_doc(&doc, index).extras.media.tracks)
+                    .any(|track| !track.clips.is_empty())
             });
             if !has_audio {
                 self.media.audio.failed = true;
@@ -3128,14 +3309,7 @@ fn native_wav_mix(doc: &crate::Document, last: usize) -> Option<Vec<f32>> {
     for index in 0..doc.extras.scenes.len().max(1) {
         let scene = crate::animation::scene_doc(doc, index);
         let scene_end = scene_start + scene.layers[0].frames.len();
-        for clip in scene
-            .extras
-            .media
-            .tracks
-            .iter()
-            .filter(|t| t.kind == Kind::Audio && !t.hidden)
-            .flat_map(|t| t.clips.iter())
-        {
+        for clip in audible_tracks(&scene.extras.media.tracks).flat_map(|t| t.clips.iter()) {
             let start = scene_start + clip.start;
             let end = (start + clip.length).min(scene_end).min(last);
             if start >= end {
@@ -3420,6 +3594,7 @@ mod tests {
             name: "Test audio".into(),
             kind: Kind::Audio,
             hidden: false,
+            solo: false,
             locked: false,
             clips: vec![Clip {
                 asset: 9,
@@ -3502,6 +3677,7 @@ mod tests {
                 name: "used media".into(),
                 kind,
                 hidden: false,
+                solo: false,
                 locked: false,
                 clips: vec![Clip {
                     asset: id,
@@ -3535,6 +3711,7 @@ mod tests {
                 name: "fixture".into(),
                 kind,
                 hidden: false,
+                solo: false,
                 locked: false,
                 clips: vec![
                     Clip {
@@ -3750,6 +3927,7 @@ mod tests {
                 name: "fixture".into(),
                 slot: 0,
                 hidden: false,
+                solo: false,
                 locked: false,
                 kind,
                 clips: vec![Clip {
@@ -4027,6 +4205,7 @@ mod view_snap_regressions {
             slot: 1,
             kind: Kind::Video,
             hidden: false,
+            solo: false,
             locked: false,
             clips: vec![Clip {
                 asset: 42,
@@ -4081,4 +4260,62 @@ mod view_snap_regressions {
 }
 pub(crate) fn audio_asset_frames(asset: &Asset, fps: u32) -> usize {
     (asset.seconds * fps as f64).ceil().clamp(1., 10000.) as usize
+}
+
+#[cfg(test)]
+mod closure_audio_tests {
+    use super::*;
+
+    #[test]
+    fn solo_changes_native_audio_samples_and_muted_solo_is_silent() {
+        let mut wav = test_wav();
+        for sample in wav[44..].chunks_exact_mut(2) {
+            sample.copy_from_slice(&4000i16.to_le_bytes());
+        }
+        let asset = imported_audio(wav, "Tone.wav".into()).unwrap();
+        let mut doc = crate::fresh_document();
+        doc.fps = 24;
+        let a = imported_sound_track("A".into(), vec![(&asset, 0, 0, 12)], 24).unwrap();
+        let b = imported_sound_track("B".into(), vec![(&asset, 0, 0, 12)], 24).unwrap();
+        doc.extras.media.assets.push(asset);
+        doc.extras.media.tracks = vec![a, b].into();
+        let both = native_wav_mix(&doc, 12).unwrap();
+        doc.extras.media.tracks[0].solo = true;
+        let one = native_wav_mix(&doc, 12).unwrap();
+        assert!(one[100] > 0.1);
+        assert!((both[100] - one[100] * 2.).abs() < 1e-5);
+        doc.extras.media.tracks[0].hidden = true;
+        assert!(native_wav_mix(&doc, 12).is_none());
+    }
+    #[test]
+    fn solo_and_mute_share_the_playback_export_policy_and_roundtrip() {
+        let mut tracks = vec![
+            empty_audio_track("Voice".into()),
+            empty_audio_track("Music".into()),
+        ];
+        assert_eq!(audible_tracks(&tracks).count(), 2);
+        tracks[0].solo = true;
+        assert_eq!(
+            audible_tracks(&tracks)
+                .map(|t| t.name.as_str())
+                .collect::<Vec<_>>(),
+            vec!["Voice"]
+        );
+        tracks[0].hidden = true;
+        assert_eq!(audible_tracks(&tracks).count(), 0);
+        tracks[1].solo = true;
+        assert_eq!(
+            audible_tracks(&tracks)
+                .map(|t| t.name.as_str())
+                .collect::<Vec<_>>(),
+            vec!["Music"]
+        );
+        let restored: Vec<Track> =
+            serde_json::from_slice(&serde_json::to_vec(&tracks).unwrap()).unwrap();
+        assert_eq!(audible_tracks(&restored).count(), 1);
+        let mut legacy = serde_json::to_value(&tracks[1]).unwrap();
+        legacy.as_object_mut().unwrap().remove("solo");
+        let legacy: Track = serde_json::from_value(legacy).unwrap();
+        assert!(!legacy.solo);
+    }
 }

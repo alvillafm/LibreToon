@@ -929,7 +929,13 @@ impl Editor {
                         if preview.intersects(ui.clip_rect()) {
                             self.hub.paint_file_preview(ui, preview, std::path::Path::new(key), seconds);
                         }
-                        if response.on_hover_text(crate::i18n::tr("Open a copy of the example")).clicked() {
+                        if response.on_hover_text(format!("{} · {}",crate::i18n::tr("Open a copy of the example"),crate::i18n::tr(match key {
+                            ":builtin-pip-rig"=>"Practice bone posing and weighted character animation",
+                            ":builtin-woodland-depth"=>"Explore camera focus and layered depth",
+                            ":builtin-orbit-lights"=>"Explore animated lights and compositing",
+                            ":builtin-night-train"=>"Explore scene composition and animation",
+                            _=>"Practice motion tweens and timing",
+                        }))).clicked() {
                             open_example = Some((title, key));
                         }
                     }
@@ -1069,6 +1075,19 @@ impl Hub {
                 ui.painter(),
                 Rect::from_center_size(preview.center(), Vec2::splat(32.)),
                 crate::design::Icon::Film,
+                crate::themes::muted(),
+            );
+            ui.painter().text(
+                preview.center() + Vec2::new(0., 30.),
+                egui::Align2::CENTER_TOP,
+                crate::i18n::tr(if item.is_some_and(|p| p.frames.is_err()) {
+                    "Preview unavailable · open the project to inspect it"
+                } else if item.is_none() && self.pending.is_some() {
+                    "Preview queued…"
+                } else {
+                    "Preparing preview…"
+                }),
+                egui::FontId::proportional(11.),
                 crate::themes::muted(),
             );
             if item.is_none() && self.pending.is_none() {

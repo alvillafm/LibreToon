@@ -163,6 +163,8 @@ impl LayerColor {
 pub struct Preferences {
     pub(crate) drawing_mode: crate::object_workflow::DrawingMode,
     pub(crate) sidebar_hidden: bool,
+    pub(crate) compact_tool_rail: bool,
+    pub(crate) storyboard_draft_opacity: f32,
     pub view: crate::view_options::Config,
     #[serde(skip_serializing)]
     pub spanish: bool,
@@ -216,6 +218,8 @@ impl Default for Preferences {
         Self {
             drawing_mode: Default::default(),
             sidebar_hidden: false,
+            compact_tool_rail: false,
+            storyboard_draft_opacity: 0.25,
             view: Default::default(),
             spanish: false,
             language: None,
@@ -257,7 +261,7 @@ pub struct Studio {
     pub(crate) recent_observed: Option<[Color32; 2]>,
     pub(crate) recent_dirty: bool,
     pub(crate) recent_pending: Option<[u8; 4]>,
-    preference_category: usize,
+    pub(crate) preference_category: usize,
     preference_filter: String,
     pub stage_only: bool,
     pub(crate) layer_objects_open: bool,
@@ -275,9 +279,10 @@ pub struct Studio {
     guide_drag: Option<usize>,
     pub strength: f32,
     pub tone_mode: usize,
-    capture: Option<usize>,
+    pub(crate) capture: Option<usize>,
     shortcut_conflict: Option<(usize, Binding, String)>,
-    shortcut_filter: String,
+    pub(crate) shortcut_filter: String,
+    pub(crate) shortcut_ui: crate::shortcut_preferences::State,
     pub(crate) command_search: Option<String>,
     pub(crate) command_cursor: usize,
     pub(crate) brush_preset_name: String,
@@ -293,6 +298,7 @@ pub struct Studio {
     pub export_progress: std::sync::Arc<std::sync::atomic::AtomicUsize>,
     pub export_cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
     pub(crate) notice: String,
+    pub(crate) notice_until: Option<Instant>,
     pub(crate) last_status: String,
     pub(crate) export_result: Option<Result<PathBuf, String>>,
     pub(crate) export_outputs: Vec<PathBuf>,
@@ -309,6 +315,10 @@ impl Studio {
             .ok()
             .and_then(|s| serde_json::from_slice(&s).ok())
             .unwrap_or_default();
+        if !prefs.storyboard_draft_opacity.is_finite() {
+            prefs.storyboard_draft_opacity = 0.25;
+        }
+        prefs.storyboard_draft_opacity = prefs.storyboard_draft_opacity.clamp(0., 1.);
         if prefs.language.is_none() {
             prefs.language = Some(prefs.locale());
         }
@@ -381,6 +391,7 @@ impl Studio {
             capture: None,
             shortcut_conflict: None,
             shortcut_filter: String::new(),
+            shortcut_ui: Default::default(),
             command_search: None,
             command_cursor: 0,
             brush_preset_name: String::new(),
@@ -396,6 +407,7 @@ impl Studio {
             export_progress: Default::default(),
             export_cancel: Default::default(),
             notice: String::new(),
+            notice_until: None,
             last_status: String::new(),
             export_result: None,
             export_outputs: Vec::new(),
@@ -1296,23 +1308,26 @@ impl Editor {
         let mut open = true;
         let mut save = false;
         egui::Window::new(tr("Preferencias del programa…"))
-            .id(egui::Id::unique("preferences")).open(&mut open).default_size([730.,620.])
-            .vscroll(true)
+            .id(egui::Id::unique("preferences")).open(&mut open)
+            .default_size([(ctx.content_rect().width()-24.).min(730.),(ctx.content_rect().height()-24.).min(620.)])
+            .max_width((ctx.content_rect().width()-24.).max(300.))
+            .max_height((ctx.content_rect().height()-24.).max(240.))
+            .vscroll(self.studio.preference_category!=1)
             .anchor(egui::Align2::CENTER_CENTER,Vec2::ZERO).show(ctx,|ui| {
                 ui.horizontal_top(|ui| {
-                    ui.allocate_ui_with_layout(Vec2::new(155.,560.),egui::Layout::top_down(egui::Align::Min),|ui|{
+                    ui.allocate_ui_with_layout(Vec2::new(if ctx.content_rect().width()<760. {115.}else{155.},260.),egui::Layout::top_down(egui::Align::Min),|ui|{
                         ui.add_space(8.);
                         use crate::design::Icon;
                         let search = ui.add(egui::TextEdit::singleline(&mut self.studio.preference_filter)
-                            .desired_width(145.)
-                            .hint_text(tr("Buscar herramienta o acción…")));
+                            .desired_width(if ctx.content_rect().width()<760. {105.}else{145.})
+                            .hint_text(tr("Search preferences…")));
                         let term = self.studio.preference_filter.to_lowercase();
                         let categories = [
                             ("Interfaz", Icon::Settings, &["Tema", "Idioma", "Canvas scrolling", "Touchpad"][..]),
-                            ("Atajos de teclado", Icon::Node, &["Atajos de teclado"][..]),
+                            ("Atajos de teclado", Icon::Keyboard, &["Atajos de teclado"][..]),
                             ("Opciones de guardado", Icon::Save, &["Autoguardado", "Autoguardado incremental", "Recovery file"][..]),
                             ("Layer colors", Icon::Layers, &["Layer colors"][..]),
-                            ("Performance", Icon::Zoom, &["Preview cache memory", "Viewport quality", "Cached frames"][..]),
+                            ("Performance", Icon::Performance, &["Preview cache memory", "Viewport quality", "Cached frames"][..]),
                             ("Tablet diagnostics", Icon::Pen, &["Input source", "Pressure", "Eraser tip"][..]),
                         ];
                         let matches = |label: &str, terms: &[&str]| {
@@ -1325,7 +1340,7 @@ impl Editor {
                                 continue;
                             }
                             first.get_or_insert(index);
-                            if crate::design::button(ui, icon, label, label, self.studio.preference_category == index, true).clicked() {
+                            if crate::design::button(ui, icon, if ctx.content_rect().width()<760. {""}else{label}, label, self.studio.preference_category == index, true).clicked() {
                                 self.studio.preference_category = index;
                                 self.studio.capture = None;
                             }
@@ -1338,13 +1353,16 @@ impl Editor {
                     });
                     ui.separator();
                     ui.vertical(|ui| {
-                        ui.set_min_width(430.);ui.add_space(8.);
+                        ui.set_min_width((ctx.content_rect().width()-210.).clamp(220.,430.));ui.add_space(8.);
                         if self.studio.preference_category==0 {
                             ui.heading(tr("Interfaz"));ui.add_space(16.);
                             egui::Grid::new("interface-options").spacing([24.,16.]).show(ui,|ui|{
                                 ui.label(tr("Tema"));save|=crate::themes::selector(ui,&mut self.studio.prefs.theme);ui.end_row();
                                 ui.label(tr("Idioma"));let mut locale=self.studio.prefs.locale();egui::ComboBox::from_id_salt("language").selected_text(locale.name()).show_ui(ui,|ui|{for language in crate::i18n::Language::ALL{if ui.selectable_value(&mut locale,language,language.name()).changed(){self.studio.prefs.language=Some(locale);save=true;}}});ui.end_row();
 
+                                ui.label(tr("Compact tool rail"));save|=ui.checkbox(&mut self.studio.prefs.compact_tool_rail,tr("Smaller tool buttons; keeps the same commands")).changed();ui.end_row();
+                                ui.label(tr("Storyboard draft opacity"));
+                                save |= ui.add(egui::Slider::new(&mut self.studio.prefs.storyboard_draft_opacity,0. ..=1.).custom_formatter(|n,_|format!("{:.0}%",n*100.))).changed();ui.end_row();
                                 ui.label(tr("Canvas scrolling"));
                                 egui::ComboBox::from_id_salt("canvas-scroll-mode").selected_text(tr(self.studio.prefs.canvas_scroll.label())).show_ui(ui, |ui| {
                                     for mode in [crate::canvas::ScrollMode::Auto,crate::canvas::ScrollMode::Pan,crate::canvas::ScrollMode::Zoom] {
@@ -1459,33 +1477,7 @@ impl Editor {
                                 save = true;
                             }
                         } else {
-                            ui.heading(tr("Atajos de teclado"));ui.add_space(8.);
-                            ui.label(tr("Pulsa un atajo y después la combinación nueva. Escape cancela; Supr lo elimina."));ui.add_space(12.);
-                            ui.add(egui::TextEdit::singleline(&mut self.studio.shortcut_filter).hint_text(tr("Buscar herramienta o acción…")));
-                            let filter=self.studio.shortcut_filter.to_lowercase();
-                            egui::ScrollArea::vertical().max_height(340.).show(ui,|ui|{
-                                egui::Grid::new("shortcut-options").spacing([24.,7.]).striped(true).show(ui,|ui|{
-                                    for (index,tool) in TOOLS.iter().enumerate(){
-                                        if *tool == Tool::Airbrush || !crate::command_helper::matches_filter(&format!("{} {}", tool.name(), self.studio.prefs.bindings[index].label()), &filter) { continue; }
-                                        ui.horizontal(|ui|{let (r,_)=ui.allocate_exact_size(Vec2::splat(20.),Sense::hover());crate::design::draw(ui.painter(),r,tool.icon(),crate::themes::muted());ui.label(tr(tool.name()));});
-                                        let binding=&self.studio.prefs.bindings[index];
-                                        let label=if self.studio.capture==Some(index){"…".into()}else{let s=binding.label();if s.is_empty(){"—".into()}else{s}};
-                                        if ui.add_sized([110.,24.],egui::Button::new(label)).clicked(){self.studio.capture=Some(index);}ui.end_row();
-                                    }
-                                    for (offset,action) in crate::shortcuts::ACTIONS.iter().enumerate() {
-                                        if !crate::command_helper::matches_filter(&format!("{} {}", tr(action.name()), self.studio.prefs.actions[offset].label()), &filter) {continue;}
-                                        let index=TOOLS.len()+offset;
-                                        ui.horizontal(|ui|{let (r,_)=ui.allocate_exact_size(Vec2::splat(20.),Sense::hover());crate::design::draw(ui.painter(),r,action.icon(),crate::themes::muted());ui.label(tr(action.name()));});
-                                        let binding=&self.studio.prefs.actions[offset];
-                                        let label=if self.studio.capture==Some(index){"…".into()}else{let s=binding.label();if s.is_empty(){"—".into()}else{s}};
-                                        if ui.add_sized([110.,24.],egui::Button::new(label)).clicked(){self.studio.capture=Some(index);}ui.end_row();
-                                    }
-
-                                });
-                                self.fixed_shortcuts_ui(ui, &filter);
-                            });
-                            ui.add_space(12.);
-                            if ui.button(tr("Restablecer atajos")).clicked(){self.studio.prefs.bindings=Preferences::default().bindings;self.studio.prefs.actions=crate::shortcuts::defaults();self.studio.capture=None;save=true;}
+                            save |= self.shortcut_preferences_ui(ui);
                         }
                     });
                 });
@@ -1569,9 +1561,24 @@ impl Editor {
         }
         self.studio.preferences_open = open;
     }
+    pub(crate) fn show_application_message(&mut self, text: impl Into<String>, brief: bool) {
+        let text = text.into();
+        self.status = text.clone();
+        self.studio.last_status = text.clone();
+        self.studio.notice = text;
+        self.studio.notice_until = brief.then(|| Instant::now() + Duration::from_secs(4));
+    }
     pub fn notice_ui(&mut self, ctx: &egui::Context) {
         self.import_notice_ui(ctx);
         self.export_result_ui(ctx);
+        if let Some(deadline) = self.studio.notice_until {
+            if Instant::now() >= deadline {
+                self.studio.notice.clear();
+                self.studio.notice_until = None;
+            } else {
+                ctx.request_repaint_after(deadline.saturating_duration_since(Instant::now()));
+            }
+        }
         if self.studio.last_status.is_empty() {
             self.studio.last_status = self.status.clone();
             return;
@@ -1579,6 +1586,7 @@ impl Editor {
         if self.status != self.studio.last_status {
             self.studio.last_status = self.status.clone();
             self.studio.notice = self.status.clone();
+            self.studio.notice_until = None;
         }
         if !self.studio.notice.is_empty() {
             egui::Area::new(egui::Id::unique("notice"))
@@ -1594,6 +1602,7 @@ impl Editor {
                             }
                             if ui.small_button("×").on_hover_text(tr("Dismiss")).clicked() {
                                 self.studio.notice.clear();
+                                self.studio.notice_until = None;
                             }
                         });
                         egui::ScrollArea::vertical().max_height(90.).show(ui, |ui| {
@@ -1608,13 +1617,28 @@ impl Editor {
         }
     }
 }
-fn reserved(b: &Binding) -> bool {
-    b.key == "Space"
-        || b.key == "Escape"
-        || b.key == "Delete"
-        || (!b.ctrl && !b.shift && !b.alt && ["F8", "Comma", "Period"].contains(&b.key.as_str()))
-        || (b.ctrl && ["A", "C", "X", "V", "D", "K"].contains(&b.key.as_str()))
-        || (!b.ctrl && !b.alt && !b.shift && ["X", "D"].contains(&b.key.as_str()))
+pub(crate) fn reserved(b: &Binding) -> bool {
+    let key = egui::Key::from_name(&b.key)
+        .map(|k| k.name())
+        .unwrap_or(&b.key);
+    key == "Space"
+        || key == "Escape"
+        || key == "Delete"
+        || key == "Backspace"
+        || (!b.ctrl
+            && !b.alt
+            && [
+                "ArrowLeft",
+                "ArrowRight",
+                "ArrowUp",
+                "ArrowDown",
+                "Enter",
+                "Tab",
+            ]
+            .contains(&key))
+        || (!b.ctrl && !b.shift && !b.alt && ["F8", "Comma", "Period"].contains(&key))
+        || (b.ctrl && ["A", "C", "X", "V", "D", "K"].contains(&key))
+        || (!b.ctrl && !b.alt && !b.shift && ["X", "D"].contains(&key))
 }
 pub fn tone(mut c: [u8; 4], strength: f32, light: bool, mode: usize) -> [u8; 4] {
     for channel in &mut c[..3] {

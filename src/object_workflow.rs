@@ -218,8 +218,10 @@ impl Editor {
         });
         let mut protect = protected;
         if ui
-            .checkbox(&mut protect, "Protect from merge drawing")
-            .on_hover_text("Keep this artwork independent when painting in Merge mode")
+            .checkbox(&mut protect, crate::i18n::tr("Protect from merge drawing"))
+            .on_hover_text(crate::i18n::tr(
+                "Keep this artwork independent when painting in Merge mode",
+            ))
             .changed()
         {
             self.checkpoint();
@@ -229,39 +231,118 @@ impl Editor {
                     .style
                     .object_drawing = protect;
             }
+            self.canvas.selected = ids.clone();
             self.recover();
         }
         let mut action = None;
         ui.horizontal(|ui| {
-            if crate::design::button(ui, crate::design::Icon::FolderPlus, "Group", "Group locally without creating a library symbol. Use Object Selection (G) to select the group.", false, ids.len() > 1).clicked() { action = Some(Some(crate::features::id())); }
-            if crate::design::button(ui, crate::design::Icon::FolderRemove, "Ungroup", "Keep all artwork and remove its group", false, grouped).clicked() { action = Some(None); }
+            if crate::design::button(
+                ui,
+                crate::design::Icon::FolderPlus,
+                "Group",
+                &format!(
+                    "{} · {}",
+                    crate::i18n::tr("Group locally without creating a library symbol"),
+                    self.action_tip(crate::shortcuts::Action::GroupSelection)
+                ),
+                false,
+                ids.len() > 1,
+            )
+            .clicked()
+            {
+                action = Some(Some(crate::features::id()));
+            }
+            if crate::design::button(
+                ui,
+                crate::design::Icon::FolderRemove,
+                "Ungroup",
+                &format!(
+                    "{} · {}",
+                    crate::i18n::tr("Keep all artwork and remove its group"),
+                    self.action_hint(crate::shortcuts::Action::UngroupSelection)
+                ),
+                false,
+                grouped,
+            )
+            .clicked()
+            {
+                action = Some(None);
+            }
         });
         if let Some(group) = action {
-            self.checkpoint();
-            self.materialize_motion(&ids);
-            let groups: Vec<_> = ids
-                .iter()
-                .filter_map(|&(l, m)| self.doc.layers[l].frames[self.frame][m].style.drawing_group)
-                .collect();
-            if group.is_none() {
-                for mark in &mut self.doc.layers[layer].frames[self.frame] {
-                    if mark
-                        .style
-                        .drawing_group
-                        .is_some_and(|g| groups.contains(&g))
-                    {
-                        mark.style.drawing_group = None;
-                    }
-                }
-            } else {
-                for (l, m) in ids {
-                    let style = &mut self.doc.layers[l].frames[self.frame][m].style;
-                    style.drawing_group = group;
-                    style.object_drawing = true;
+            self.group_selection(group.is_none());
+        }
+    }
+    pub(crate) fn local_group_available(&self, ungroup: bool) -> bool {
+        if self.playing
+            || self.animation.frame_workflow.tracing()
+            || self.rigging.test_character_pose.is_some()
+            || !self.canvas.partial.is_empty()
+            || !matches!(self.tool, Tool::Select | Tool::Object | Tool::Transform)
+        {
+            return false;
+        }
+        let ids = &self.canvas.selected;
+        let Some(&(layer, _)) = ids.first() else {
+            return false;
+        };
+        if ids.iter().any(|&(l, m)| {
+            l != layer
+                || self
+                    .doc
+                    .layers
+                    .get(l)
+                    .is_none_or(|l| l.options.locked || l.frames[self.frame].get(m).is_none())
+        }) {
+            return false;
+        }
+        if ungroup {
+            ids.iter().any(|&(_, m)| {
+                self.doc.layers[layer].frames[self.frame][m]
+                    .style
+                    .drawing_group
+                    .is_some()
+            })
+        } else {
+            ids.len() > 1
+        }
+    }
+    pub(crate) fn group_selection(&mut self, ungroup: bool) {
+        if !self.local_group_available(ungroup) {
+            return;
+        }
+        let ids = self.canvas.selected.clone();
+        let layer = ids[0].0;
+        let groups: std::collections::HashSet<_> = ids
+            .iter()
+            .filter_map(|&(_, m)| {
+                self.doc.layers[layer].frames[self.frame][m]
+                    .style
+                    .drawing_group
+            })
+            .collect();
+        self.checkpoint();
+        self.materialize_motion(&ids);
+        if ungroup {
+            for mark in &mut self.doc.layers[layer].frames[self.frame] {
+                if mark
+                    .style
+                    .drawing_group
+                    .is_some_and(|g| groups.contains(&g))
+                {
+                    mark.style.drawing_group = None;
                 }
             }
-            self.recover();
+        } else {
+            let group = Some(crate::features::id());
+            for &(l, m) in &ids {
+                let style = &mut self.doc.layers[l].frames[self.frame][m].style;
+                style.drawing_group = group;
+                style.object_drawing = true;
+            }
         }
+        self.canvas.selected = ids;
+        self.recover();
     }
     pub(crate) fn appearance_ui(&mut self, ui: &mut egui::Ui) {
         if self.playing

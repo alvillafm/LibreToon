@@ -1658,18 +1658,85 @@ impl Editor {
             }
         }
     }
+    pub(crate) fn rig_mode_summary(&self, ui: &mut egui::Ui) {
+        let (mode, detail) = self.rig_mode_description();
+        ui.strong(tr(mode));
+        ui.small(tr(detail));
+        if mode == "Animate pose" {
+            ui.small(format!(
+                "{}: {}",
+                tr("Rig frame"),
+                self.group_rig_frame() + 1
+            ));
+        }
+        if let Some(bone) = self
+            .rigging
+            .bone
+            .and_then(|id| self.doc.extras.rig.bones.iter().find(|b| b.id == id))
+        {
+            ui.label(format!("{}: {}", tr("Selected bone"), bone.name));
+            let parent = bone
+                .parent
+                .and_then(|id| self.doc.extras.rig.bones.iter().find(|b| b.id == id));
+            ui.small(format!(
+                "{}: {}",
+                tr("Padre"),
+                parent.map_or(tr("Sin padre"), |b| b.name.as_str())
+            ));
+        }
+        ui.small(format!(
+            "{} → {} → {} → {}",
+            tr("Prepare"),
+            tr("Bind"),
+            tr("Test Pose"),
+            tr("Animate")
+        ));
+    }
+
+    pub(crate) fn rig_mode_description(&self) -> (&'static str, &'static str) {
+        if self.rigging.test_character_pose.is_some() {
+            (
+                "Testing pose — no keys",
+                "Preview only. Return to artwork or skeleton to edit.",
+            )
+        } else if self.rigging.reanchor
+            || (self.in_character_symbol() && self.rigging.edit_character_bones)
+        {
+            (
+                "Editing rest pose",
+                "Changes anchors and structure, not an animation pose.",
+            )
+        } else if self.rigging.paint {
+            (
+                "Weight painting",
+                "Changes how bound artwork follows the rig; does not add pose keys.",
+            )
+        } else if self.tool == Tool::Bones && self.rigging.create {
+            (
+                "Build skeleton",
+                "Drag to create a bone. Select a parent bone to extend a chain.",
+            )
+        } else {
+            (
+                "Animate pose",
+                "Posing writes a key at the current rig frame, independently of AutoKey.",
+            )
+        }
+    }
+
     pub fn rig_properties(&mut self, ui: &mut egui::Ui) {
         let rig_frame = self.group_rig_frame();
         ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
         ui.spacing_mut().slider_width = 105.;
         ui.spacing_mut().text_edit_width = ui.available_width().min(250.);
+        self.rig_mode_summary(ui);
         if self.tool == Tool::Puppet {
             self.puppet_properties(ui);
             self.rig_binding_diagnostics_ui(ui);
             return;
         }
         design::category(ui, "HUESOS");
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             if design::button(
                 ui,
                 Icon::Bones,
@@ -1706,7 +1773,7 @@ impl Editor {
                 ui,
                 Icon::Head,
                 "Set Up Character",
-                "",
+                "Open the character artwork and rest-pose editor",
                 self.rigging.character_setup,
                 true,
             )
@@ -1718,7 +1785,7 @@ impl Editor {
                 ui,
                 Icon::Rotate,
                 "Turn controls",
-                "",
+                "Show or hide the character turnaround controls",
                 self.rigging.character_setup,
                 true,
             )
@@ -1732,6 +1799,17 @@ impl Editor {
         design::category(ui, "JERARQUÍA");
         let bones = self.doc.extras.rig.bones.clone();
         let targets = self.rig_targets();
+        let selected: Vec<_> = targets
+            .iter()
+            .filter(|t| self.canvas.selected.contains(&(t.layer, t.mark)))
+            .collect();
+        if !selected.is_empty() {
+            ui.small(format!("{}: {}", tr("Selected pieces"), selected.len()));
+            for target in selected.iter().take(2) {
+                ui.add(egui::Label::new(&target.name).truncate())
+                    .on_hover_text(&target.name);
+            }
+        }
         let local_tracks: std::collections::HashSet<_> = targets
             .iter()
             .filter(|target| target.layer == self.layer)
@@ -2571,5 +2649,27 @@ impl Editor {
         self.canvas.clear_selection();
         self.recover();
         true
+    }
+}
+
+#[cfg(test)]
+mod sixth_ux_mode_tests {
+    use super::*;
+    #[test]
+    fn rig_mode_descriptions_follow_actual_state_without_editing_artwork() {
+        let ctx = egui::Context::default();
+        let mut e = Editor::new(&eframe::CreationContext::_new_kittest(ctx));
+        e.tool = Tool::Bones;
+        let before = serde_json::to_value(&e.doc).unwrap();
+        assert_eq!(e.rig_mode_description().0, "Build skeleton");
+        e.rigging.create = false;
+        assert_eq!(e.rig_mode_description().0, "Animate pose");
+        e.rigging.paint = true;
+        assert_eq!(e.rig_mode_description().0, "Weight painting");
+        e.rigging.reanchor = true;
+        assert_eq!(e.rig_mode_description().0, "Editing rest pose");
+        e.rigging.test_character_pose = Some([0., 0.]);
+        assert_eq!(e.rig_mode_description().0, "Testing pose — no keys");
+        assert_eq!(serde_json::to_value(&e.doc).unwrap(), before);
     }
 }

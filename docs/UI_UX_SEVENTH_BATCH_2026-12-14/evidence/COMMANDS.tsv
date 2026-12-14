@@ -1,0 +1,108 @@
+Family	Command	Binding
+Tools	Selection	V
+Tools	Object selection	G
+Tools	Lasso	L
+Tools	Polygon selection	
+Tools	Magic wand	
+Tools	Free transform	Q
+Tools	Mirror	M
+Tools	Standard brush	B
+Tools	Fill brush	
+Tools	Shading brush	
+Tools	Lighting brush	
+Tools	Eraser	E
+Tools	Paint bucket	K
+Tools	Eyedropper	I
+Tools	Vector brush	Y
+Tools	Pen	P
+Tools	Edit nodes	A
+Tools	Stroke width	W
+Tools	Line	N
+Tools	Rectangle	R
+Tools	Circle / ellipse	O
+Tools	Polygon / star	
+Tools	Hand	H
+Tools	Zoom	Z
+Tools	Rotate view	
+Tools	Ruler	
+Tools	Symmetry	S
+Tools	Perspective	
+Tools	Camera	
+Tools	Text	T
+Tools	Airbrush	
+Tools	Sketch brush	
+Tools	Mannequin	
+Tools	Bones	
+Tools	Puppet	
+Tools	Vector trim	
+3	Deshacer	Ctrl+Z
+3	Rehacer	Ctrl+Y
+7	Profundidad de capas	
+7	Toggle viewport camera blur	
+7	Solo escenario	
+7	Scene manager	
+2	Importar medios…	
+7	Propiedades	
+7	Biblioteca	
+5	Añadir cámara	
+5	Insertar clave de cámara	
+3	Traer al frente	Ctrl+Shift+]
+3	Traer adelante	Ctrl+]
+3	Enviar atrás	Ctrl+[
+3	Enviar al fondo	Ctrl+Shift+[
+7	Shift & Trace	
+7	Exposure sheet	
+5	Transform keyframes	
+7	Animation Manager	
+7	Color palettes	
+7	Toggle viewport effects	
+7	Toggle viewport lights	
+7	Papel cebolla	
+7	Layer objects	
+7	COMMAND HELPER	
+7	Prepare preview	
+5	Create Animation Clip…	
+5	Insert keyframe	F6
+5	Insert blank keyframe	F7
+5	Ampliar duración de fotograma	F5
+5	Reducir duración de fotograma	Shift+F5
+5	Eliminar fotograma clave	Shift+F6
+7	Fit canvas	Ctrl+0
+7	Show / Hide Properties panel	Ctrl+Shift+P
+6	Storyboard editor	
+6	Show storyboard draft	
+7	Property Curves	
+6	Export Animatic Video	
+6	Play / Pause Animatic	
+6	New storyboard panel	
+6	Clone storyboard panel	
+6	Add storyboard audio track	
+6	Record / Stop storyboard voice-over	
+6	Export Storyboard PDF	
+2	Nuevo	Ctrl+N
+2	Abrir proyecto…	Ctrl+O
+2	Guardar	Ctrl+S
+2	Guardar como…	Ctrl+Shift+S
+2	Export video…	Ctrl+Shift+E
+2	Close project	Ctrl+W
+7	Reset workspace layout	
+6	Edit storyboard panel notes	
+6	Fit animatic timeline	
+3	Group	Ctrl+G
+3	Ungroup	Ctrl+Shift+G
+4	Corner nodes	
+4	Smooth nodes	
+4	Symmetric nodes	
+4	Automatic nodes	
+4	Connect endpoints	
+4	Merge endpoints	
+4	Break / Open path	
+4	Straight segment	
+4	Curve segment	
+4	Simplify path…	
+4	Separate fill / stroke	
+5	Previous scene	
+5	Next scene	
+6	Previous storyboard panel	
+6	Next storyboard panel	
+7	Restore full preview	

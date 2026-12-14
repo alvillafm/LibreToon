@@ -1432,7 +1432,7 @@ impl Editor {
             self.storyboard_ui(ui);
             return;
         }
-        let timeline = egui::Panel::bottom("timeline")
+        let timeline = egui::Panel::bottom(self.workspace_panel_name("timeline"))
             .default_size(preferred_height)
             .min_size(timeline_min)
             .max_size(timeline_max)
@@ -1564,7 +1564,7 @@ impl Editor {
                         self.playing = false;
                     }
                     ui.label(format!("/ {total}"));
-                    if button(ui, Icon::Layers, "", "Exposure sheet", self.animation.exposure_sheet, true).clicked() {
+                    if button(ui, Icon::ExposureSheet, "", "Exposure sheet", self.animation.exposure_sheet, true).clicked() {
                         self.animation.exposure_sheet = !self.animation.exposure_sheet;
                     }
                     let mut fps = self.doc.fps;
@@ -1602,7 +1602,19 @@ impl Editor {
                     if button(ui, Icon::Reference, "", "Shift & Trace", self.animation.frame_workflow.tracing(), true).clicked() {
                         self.toggle_shift_trace();
                     }
-                    if button(ui,Icon::StoryboardDraft,"","Show storyboard draft",self.storyboard.overlay,!self.storyboard_active()).clicked(){self.toggle_storyboard_overlay();}
+                    let draft=button(ui,Icon::StoryboardDraft,"","Show storyboard draft",self.storyboard.overlay,!self.storyboard_active());
+                    if draft.clicked(){self.toggle_storyboard_overlay();}
+                    draft.context_menu(|ui|{
+                        ui.label(tr("Storyboard draft opacity"));
+                        let response=ui.add(egui::Slider::new(&mut self.studio.prefs.storyboard_draft_opacity,0. ..=1.).show_value(true).custom_formatter(|n,_|format!("{:.0}%",n*100.)));
+                        let dirty=ui.scope_id().with("draft-opacity-save");
+                        if response.changed(){ui.data_mut(|d|d.insert_temp(dirty,true));}
+                        if !ui.input(|i|i.pointer.primary_down()) && ui.data(|d|d.get_temp::<bool>(dirty)).unwrap_or(false) {
+                            ui.data_mut(|d|d.insert_temp(dirty,false));
+                            if let Err(error)=self.studio.save(){self.status=error;}
+                        }
+                        ui.small(tr("Viewport only · animation export is unchanged"));
+                    });
                     if button(ui, Icon::Onion, "", "Papel cebolla", self.onion, true).clicked() {
                         self.onion = !self.onion;
                     }

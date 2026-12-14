@@ -206,11 +206,14 @@ impl Editor {
                         self.status =
                             crate::i18n::tr("Legacy project opened. Save it as .ltoon.").into();
                     } else {
-                        self.status = "Proyecto abierto".into();
+                        self.show_application_message(crate::i18n::tr("Proyecto abierto"), true);
                     }
                 }
                 Err(e) => {
-                    self.status = crate::i18n::message("No se pudo abrir: {error}", &[("error", e)])
+                    self.show_application_message(
+                        crate::i18n::message("No se pudo abrir: {error}", &[("error", e)]),
+                        false,
+                    );
                 }
             }
         }

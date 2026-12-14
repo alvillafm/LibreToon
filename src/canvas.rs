@@ -1,7 +1,7 @@
 use crate::{Editor, design::Icon, document::Mark};
 use eframe::egui::{self, Color32, CursorIcon, PointerButton, Pos2, Rect, Sense, Stroke, Vec2};
 
-#[derive(Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub enum Tool {
     Bones,
     Puppet,
@@ -84,7 +84,7 @@ impl Tool {
     }
     pub fn icon(self) -> Icon {
         match self {
-            Self::Trim => Icon::Cut,
+            Self::Trim => Icon::VectorTrim,
             Self::Bones => Icon::Bones,
             Self::Puppet => Icon::Puppet,
             Self::Text => Icon::Text,
@@ -1445,7 +1445,7 @@ impl Editor {
                     ) {
                         self.fill_color.to_srgba_unmultiplied()
                     } else {
-                        self.color.to_array()
+                        self.color.to_srgba_unmultiplied()
                     },
                     rectangle: tool == Tool::Rectangle,
                     closed: tool == Tool::Rectangle,
@@ -1457,7 +1457,7 @@ impl Editor {
                     fill: if matches!(tool, Tool::Rectangle | Tool::Ellipse | Tool::Polygon)
                         && self.fill_enabled
                     {
-                        Some(self.fill_color.to_array())
+                        Some(self.fill_color.to_srgba_unmultiplied())
                     } else {
                         None
                     },
@@ -2762,6 +2762,9 @@ impl Editor {
         self.light_gizmo(ui, self.camera_view(stage_view), false);
         self.paint_folder_gizmo(&painter, self.camera_view(stage_view));
         self.paint_vector_trim(&painter, self.camera_view(stage_view));
+        self.paint_rectangle_focus(&ctx, &painter, self.camera_view(stage_view), &state);
+        self.paint_linked_sources(&ctx, &painter, self.camera_view(stage_view), &state);
+        self.paint_selection_removal_preview(&ctx, &painter, self.camera_view(stage_view), &state);
         if raster_edit
             && over
             && !space
@@ -3250,6 +3253,13 @@ struct NodeDrag {
 }
 
 impl Canvas {
+    pub(crate) fn node_selection_count(&self) -> usize {
+        if self.node_selected.is_empty() {
+            usize::from(self.node_selection.is_some())
+        } else {
+            self.node_selected.len()
+        }
+    }
     pub(crate) fn node_ids(&self) -> Vec<crate::node_edit::Id> {
         if self.node_selected.is_empty() {
             self.node_selection.into_iter().collect()
@@ -3344,11 +3354,13 @@ impl Editor {
             state.clear_selection();
             state.pen = Some(PenDraft {
                 mark: Mark {
-                    color: self.color.to_array(),
+                    color: self.color.to_srgba_unmultiplied(),
                     width: self.width,
                     width_profile: self.width_profile.clone(),
                     stroke: self.stroke_enabled,
-                    fill: self.fill_enabled.then(|| self.fill_color.to_array()),
+                    fill: self
+                        .fill_enabled
+                        .then(|| self.fill_color.to_srgba_unmultiplied()),
                     ..Mark::default()
                 },
                 layer: self.layer,
@@ -3689,14 +3701,14 @@ impl Editor {
         self.checkpoint();
         for &(l, m) in &ids {
             let mark = &mut self.doc.layers[l].frames[self.frame][m];
-            mark.color = self.color.to_array();
+            mark.color = self.color.to_srgba_unmultiplied();
             mark.style.palette_stroke = None;
             mark.style.palette_fill = None;
             mark.width = self.width;
             mark.width_profile = self.width_profile.clone();
             mark.stroke = self.stroke_enabled;
             mark.fill = if self.fill_enabled && (mark.closed || mark.rectangle) {
-                Some(self.fill_color.to_array())
+                Some(self.fill_color.to_srgba_unmultiplied())
             } else {
                 None
             };
@@ -4247,7 +4259,7 @@ impl Editor {
             world,
             recalculate,
             self.gap,
-            self.fill_color.to_array(),
+            self.fill_color.to_srgba_unmultiplied(),
             self.bucket_outline_mode(layer),
             false,
         ) {
@@ -4459,7 +4471,7 @@ impl Editor {
         let current_pose =
             (!selected_range && !source.key(self.frame) && self.studio.prefs.auto_key_paint)
                 .then(|| (self.frame, crate::animation::marks(source, self.frame)));
-        let color = self.fill_color.to_array();
+        let color = self.fill_color.to_srgba_unmultiplied();
         let gap = self.gap;
         let outline = self.bucket_outline_mode(layer);
         let ctx = ctx.clone();

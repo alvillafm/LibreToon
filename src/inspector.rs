@@ -267,7 +267,7 @@ impl Editor {
     }
 
     pub(crate) fn apply_picker_color(&mut self, color: Color32, fill: bool) {
-        self.studio.recent_pending = Some(color.to_array());
+        self.studio.recent_pending = Some(color.to_srgba_unmultiplied());
         if fill {
             self.fill_color = color;
             self.fill_enabled = true;
@@ -313,7 +313,6 @@ impl Editor {
                 self.adjustment_properties(ui);
                 return;
             }
-            design::category(ui, "HERRAMIENTA");
             if self.raster_active() && Self::raster_tool(self.tool) {
                 self.raster_settings(ui);
                 return;
@@ -330,25 +329,40 @@ impl Editor {
                 self.mannequin_properties(ui);
                 return;
             }
+            if self.tool==Tool::Node {
+                self.node_properties(ui);self.selection_stroke_action_ui(ui);
+                if !self.canvas.selected.is_empty() {
+                    ui.collapsing(crate::i18n::tr("Object transform and style"),|ui|{self.advanced_properties(ui);self.selection_properties_ui(ui);self.stroke_appearance_ui(ui);});
+                    self.fill_outline_link_ui(ui);self.property_channels_button(ui);
+                }
+                return;
+            }
+            if self.tool==Tool::Width && !self.canvas.selected.is_empty() {
+                self.selection_stroke_action_ui(ui);self.selection_properties_ui(ui);
+                ui.collapsing(crate::i18n::tr("Object transform"),|ui|self.advanced_properties(ui));return;
+            }
             let editing_selection = !self.canvas.selected.is_empty() && matches!(self.tool, Tool::Select | Tool::Object | Tool::Transform | Tool::Lasso | Tool::PolygonSelect | Tool::Wand | Tool::Width | Tool::Node);
-            if editing_selection { self.advanced_properties(ui); }
+            let brush=matches!(self.tool,Tool::Brush|Tool::VectorBrush|Tool::FillBrush|Tool::ShadeBrush|Tool::LightBrush|Tool::Airbrush|Tool::SketchBrush);
+            if editing_selection {
+                self.advanced_properties(ui);self.selection_properties_ui(ui);if !matches!(self.tool,Tool::Node|Tool::Width) {ui.collapsing(crate::i18n::tr("Object appearance"),|ui|self.appearance_ui(ui));}self.property_channels_button(ui);
+            }
             self.shape_mask_properties(ui);
             self.drawing_mode_ui(ui);
-            self.drawing_options(ui);
-            self.fill_outline_link_ui(ui);
-            self.object_align_ui(ui);
+            if !brush {self.drawing_options(ui);}
+            if editing_selection {self.fill_outline_link_ui(ui);}
             if matches!(self.tool,Tool::Select|Tool::Transform|Tool::Object|Tool::Lasso|Tool::PolygonSelect|Tool::Wand|Tool::Width|Tool::Node) {
                 self.selection_stroke_action_ui(ui);
             }
             if matches!(self.tool,Tool::Select|Tool::Transform|Tool::Object|Tool::Lasso|Tool::PolygonSelect|Tool::Wand) {self.rectangle_properties_ui(ui); self.oval_properties_ui(ui);}
-            self.tool_options_ui(ui);
-            self.node_properties(ui);
-            self.order_properties_ui(ui);
-            self.local_group_ui(ui);
-            self.appearance_ui(ui);
-            self.property_channels_button(ui);
-            if !editing_selection { self.advanced_properties(ui); }
-            if self.canvas.selected.first().is_some_and(|&(l, m)| {
+            if !brush {self.tool_options_ui(ui);}
+            if self.tool==Tool::Pen {ui.collapsing(crate::i18n::tr("Node editing"),|ui|self.node_properties(ui));}
+            if editing_selection {
+                ui.collapsing(crate::i18n::tr("Align and arrange"),|ui|{self.object_align_ui(ui);self.order_properties_ui(ui);});
+                ui.collapsing(crate::i18n::tr("Groups and protection"),|ui|self.local_group_ui(ui));
+            }
+            if !editing_selection && !brush {self.tool_style_ui(ui,Self::advanced_properties);}
+            if !brush && (editing_selection || matches!(self.tool,Tool::Bucket|Tool::Line|Tool::Rectangle|Tool::Ellipse|Tool::Polygon|Tool::Pen|Tool::Width)) {ui.collapsing(crate::i18n::tr("Stroke appearance"),|ui|self.tool_style_ui(ui,Self::stroke_appearance_ui));}
+            if editing_selection && self.canvas.selected.first().is_some_and(|&(l, m)| {
                 self.doc.layers[l].frames[self.frame][m]
                     .style
                     .instance
@@ -369,20 +383,8 @@ impl Editor {
                         | Tool::Node
                 )
             {
-                self.selection_properties_ui(ui);
                 return;
             }
-            ui.horizontal(|ui| {
-                design::draw(
-                    ui.painter(),
-                    Rect::from_min_size(ui.cursor().min, Vec2::splat(20.)),
-                    self.tool.icon(),
-                    crate::themes::accent(),
-                );
-                ui.add_space(27.);
-                ui.heading(self.tool.name());
-            });
-            ui.add_space(14.);
             if self.tool == Tool::Width {
                 if let Some(&(l, m)) = self.canvas.selected.first() {
                     let mark = &self.doc.layers[l].frames[self.frame][m];
@@ -450,6 +452,22 @@ impl Editor {
                     self.recover();
                 }
             }
+            if matches!(self.tool,Tool::Brush|Tool::VectorBrush|Tool::FillBrush) {
+                if !self.feature.gradient_on {
+                    ui.label(crate::i18n::tr("Solid brush opacity"));
+                    let mut rgba=self.fill_color.to_srgba_unmultiplied();let mut opacity=rgba[3] as f32/255.;
+                    let hue_id=ui.scope_id().with("solid-brush-opacity-hue");
+                    if rgba[3]>0 {ui.data_mut(|d|d.insert_temp(hue_id,[rgba[0],rgba[1],rgba[2]]));}
+                    else if let Some(rgb)=ui.data(|d|d.get_temp::<[u8;3]>(hue_id)) {rgba[..3].copy_from_slice(&rgb);}
+                    if ui.add(egui::Slider::new(&mut opacity,0. ..=1.).custom_formatter(|n,_|format!("{:.0}%",n*100.))).changed() {
+                        rgba[3]=(opacity*255.).round() as u8;self.fill_color=Color32::from_rgba_unmultiplied(rgba[0],rgba[1],rgba[2],rgba[3]);self.studio.recent_pending=Some(rgba);
+                    }
+                }else{ui.small(crate::i18n::tr("Gradient opacity is edited at its color stops."));}
+            }
+            if matches!(self.tool,Tool::Airbrush|Tool::SketchBrush) {
+                ui.label(crate::i18n::tr("Opacidad"));
+                ui.add(egui::Slider::new(&mut self.drawing.opacity,0.01..=1.).custom_formatter(|v,_|format!("{:.0}%",v*100.)));
+            }
             if matches!(
                 self.tool,
                 Tool::Brush
@@ -471,6 +489,12 @@ impl Editor {
                 ui.add(egui::Slider::new(&mut self.drawing.stabilization, 0.0..=100.).suffix(" px"));
                 ui.small(crate::i18n::tr("The guide connects the pointer to the delayed brush tip. Zero disables stabilization."));
             }
+            if brush {
+                ui.collapsing(crate::i18n::tr("Pen tablet and brush options"),|ui|{self.drawing_options(ui);self.tool_options_ui(ui);});
+                ui.collapsing(crate::i18n::tr("Stroke appearance"),|ui|{
+                    self.tool_style_ui(ui,Self::stroke_appearance_ui);
+                });
+            }
             if self.tool == Tool::Pen {
                 design::category(ui, "Pen mode");
                 ui.small(crate::i18n::tr(
@@ -491,6 +515,7 @@ impl Editor {
                 }
             }
             if self.tool == Tool::Bucket {
+                self.bucket_scope_ui(ui);
                 design::category(ui, "FILL METHOD");
                 ui.checkbox(&mut self.feature.bucket_preview, crate::i18n::tr("Preview region and gap bridges"));
                 for (gap, icon) in crate::bucket::Gap::ALL.into_iter().zip([
@@ -582,7 +607,7 @@ impl Editor {
                     | Tool::Polygon
             ) {
                 ui.add_space(12.);
-                self.width_profile_ui(ui);
+                self.tool_style_ui(ui,Self::width_profile_ui);
             }
             if !self.canvas.selected.is_empty() && self.tool != Tool::Bucket {
                 ui.add_space(12.);

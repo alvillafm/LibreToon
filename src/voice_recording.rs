@@ -13,6 +13,7 @@ pub(crate) enum Event {
 }
 pub(crate) struct Recorder {
     pub start: usize,
+    pub stopping: bool,
     pub clock: Option<Instant>,
     pub device: String,
     pub peak: Arc<AtomicU32>,
@@ -37,6 +38,7 @@ impl Recorder {
         });
         Self {
             start,
+            stopping: false,
             clock: None,
             device: "Opening microphone…".into(),
             peak,
@@ -168,8 +170,11 @@ impl crate::Editor {
         if !self.storyboard_active() {
             return;
         }
-        if let Some(recording) = &self.storyboard.recording {
-            recording.stop();
+        if let Some(recording) = &mut self.storyboard.recording {
+            if !recording.stopping {
+                recording.stopping = true;
+                recording.stop();
+            }
         } else {
             self.playing = false;
             self.storyboard.recording = Some(Recorder::start(self.frame, ctx.clone()));
@@ -278,6 +283,17 @@ impl crate::Editor {
         }
         self.doc.extras.media.assets.push(asset);
         self.doc.extras.media.tracks.push(track);
+        self.status = format!(
+            "{} · {} {} · {}",
+            crate::i18n::tr("Voice take added to a new audio track"),
+            crate::i18n::tr("from frame"),
+            start + 1,
+            crate::i18n::tr(if start + frames > total {
+                "The last panel was extended to fit the recording."
+            } else {
+                "Panel timing is unchanged."
+            })
+        );
         self.recover();
     }
 }
@@ -294,6 +310,9 @@ mod tests {
         e.enter_storyboard();
         e.commit_storyboard_voice(20, wav(8000, &vec![4000; 8000]));
         assert_eq!(e.doc.layers[0].frames.len(), 44);
+        assert!(e.status.contains(crate::i18n::tr(
+            "The last panel was extended to fit the recording."
+        )));
         assert_eq!(e.doc.extras.media.tracks.len(), 1);
         let root = e.project_document();
         root.validate().unwrap();

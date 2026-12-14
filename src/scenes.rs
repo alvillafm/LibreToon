@@ -55,7 +55,7 @@ impl Editor {
         let label = format!("{}  ▾", self.scene_label());
         let response = button(
             ui,
-            Icon::Film,
+            Icon::Scenes,
             &label,
             "Scene manager",
             self.animation.scenes_open,

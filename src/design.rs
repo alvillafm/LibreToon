@@ -5,6 +5,15 @@ pub const PANEL: Color32 = Color32::from_rgb(39, 40, 44);
 pub const LINE: Color32 = Color32::from_rgb(61, 63, 69);
 #[derive(Clone, Copy)]
 pub enum Icon {
+    Keyboard,
+    Performance,
+    PropertiesPanel,
+    HidePanel,
+    Scenes,
+    AnimationClips,
+    VectorTrim,
+    Pdf,
+    ExposureSheet,
     Adjust,
     Align(u8),
     Corner(u8),
@@ -201,6 +210,82 @@ pub fn draw(p: &egui::Painter, r: Rect, icon: Icon, c: Color32) {
         );
     };
     match icon {
+        Icon::Keyboard => {
+            rect(1., 4., 18., 12.);
+            for y in [7., 10.] {
+                for x in [4., 8., 12., 16.] {
+                    line((x - 0.6, y), (x + 0.6, y));
+                }
+            }
+            line((6., 13.), (14., 13.));
+        }
+        Icon::Performance => {
+            path(&[
+                (3., 15.),
+                (2., 11.),
+                (3., 7.),
+                (6., 4.),
+                (10., 3.),
+                (14., 4.),
+                (17., 7.),
+                (18., 11.),
+                (17., 15.),
+            ]);
+            line((10., 12.), (14., 6.));
+            circle(10., 12., 1.4);
+            line((4., 14.), (16., 14.));
+        }
+
+        Icon::PropertiesPanel => {
+            rect(2., 3., 16., 14.);
+            line((12., 3.), (12., 17.));
+            line((15., 6.), (17., 6.));
+            line((15., 10.), (17., 10.));
+            line((15., 14.), (17., 14.));
+        }
+        Icon::HidePanel => {
+            rect(2., 3., 16., 14.);
+            line((12., 3.), (12., 17.));
+            path(&[(5., 7.), (8., 10.), (5., 13.)]);
+        }
+        Icon::Scenes => {
+            rect(2., 6., 16., 11.);
+            path(&[(2., 6.), (1., 3.), (17., 1.), (18., 4.), (2., 6.)]);
+            line((5., 2.5), (7., 5.));
+            line((11., 1.8), (13., 4.));
+        }
+        Icon::AnimationClips => {
+            rect(5., 5., 13., 12.);
+            path(&[(2., 14.), (2., 2.), (15., 2.)]);
+            path(&[(10., 8.), (14., 11.), (10., 14.), (10., 8.)]);
+        }
+        Icon::VectorTrim => {
+            path(&[(2., 15.), (2., 4.), (13., 4.), (13., 8.)]);
+            circle(8., 15., 2.);
+            circle(15., 15., 2.);
+            line((9., 13.), (17., 7.));
+            line((14., 13.), (9., 8.));
+        }
+        Icon::Pdf => {
+            path(&[
+                (4., 2.),
+                (12., 2.),
+                (17., 7.),
+                (17., 18.),
+                (4., 18.),
+                (4., 2.),
+            ]);
+            path(&[(12., 2.), (12., 7.), (17., 7.)]);
+            path(&[(7., 15.), (11., 8.), (10., 14.), (15., 14.), (7., 15.)]);
+        }
+        Icon::ExposureSheet => {
+            rect(3., 2., 14., 16.);
+            line((3., 6.), (17., 6.));
+            line((8., 2.), (8., 18.));
+            line((3., 10.), (17., 10.));
+            line((3., 14.), (17., 14.));
+        }
+
         Icon::Bulb => {
             path(&[
                 (7., 15.),
@@ -397,11 +482,10 @@ pub fn draw(p: &egui::Painter, r: Rect, icon: Icon, c: Color32) {
             circle(16., 3., 2.);
         }
         Icon::Puppet => {
-            circle(10., 10., 3.);
-            path(&[(10., 2.), (10., 7.)]);
-            path(&[(10., 13.), (10., 18.)]);
-            path(&[(2., 10.), (7., 10.)]);
-            path(&[(13., 10.), (18., 10.)]);
+            circle(10., 6., 4.);
+            line((10., 10.), (10., 18.));
+            line((6., 11.), (14., 11.));
+            path(&[(7., 18.), (10., 15.), (13., 18.)]);
         }
         Icon::AutoWeights => {
             circle(6., 13., 3.);
@@ -949,20 +1033,19 @@ pub fn draw(p: &egui::Painter, r: Rect, icon: Icon, c: Color32) {
         }
         Icon::Width => {
             path(&[
-                (2., 10.),
-                (5., 7.),
-                (10., 4.),
-                (15., 7.),
-                (18., 10.),
-                (15., 13.),
-                (10., 16.),
-                (5., 13.),
-                (2., 10.),
+                (2., 9.),
+                (7., 7.),
+                (13., 4.),
+                (18., 3.),
+                (18., 17.),
+                (13., 16.),
+                (7., 13.),
+                (2., 11.),
             ]);
-            line((1., 10.), (19., 10.));
-            line((10., 1.), (10., 19.));
-            path(&[(7., 3.), (10., 1.), (13., 3.)]);
-            path(&[(7., 17.), (10., 19.), (13., 17.)]);
+            line((2., 10.), (18., 10.));
+            line((11., 3.), (11., 17.));
+            path(&[(9., 5.), (11., 3.), (13., 5.)]);
+            path(&[(9., 15.), (11., 17.), (13., 15.)]);
         }
         Icon::Pen => {
             path(&[
@@ -1247,8 +1330,20 @@ pub fn draw(p: &egui::Painter, r: Rect, icon: Icon, c: Color32) {
             rect(6., 6., 8., 8.);
         }
         Icon::Head => {
-            p.circle_stroke(pt(10., 7.), 5., s);
-            path(&[(5., 18.), (6., 14.), (14., 14.), (15., 18.)]);
+            path(&[
+                (5., 9.),
+                (4., 4.),
+                (8., 2.),
+                (15., 4.),
+                (15., 10.),
+                (12., 14.),
+                (8., 14.),
+                (5., 9.),
+            ]);
+            circle(8., 7., 0.6);
+            circle(12., 7., 0.6);
+            path(&[(8., 10.), (10., 11.), (12., 10.)]);
+            path(&[(6., 18.), (8., 14.), (12., 14.), (14., 18.)]);
         }
         Icon::DocumentSettings => {
             path(&[
@@ -1292,6 +1387,7 @@ pub fn button(
     selected: bool,
     enabled: bool,
 ) -> Response {
+    let enabled = enabled && ui.is_enabled();
     let label = crate::i18n::tr(label);
     let tip = crate::i18n::tr(tip);
     let text = ui.painter().layout_no_wrap(
@@ -1323,9 +1419,10 @@ pub fn button(
         },
     );
     response.widget_info(|| {
-        egui::WidgetInfo::labeled(
+        egui::WidgetInfo::selected(
             egui::Role::Button,
             enabled,
+            selected,
             if label.is_empty() { tip } else { label },
         )
     });
@@ -1369,6 +1466,9 @@ pub fn button(
             egui::FontId::proportional(12.),
             color,
         );
+    }
+    if response.has_focus() && !tip.is_empty() {
+        response.show_tooltip_text(tip);
     }
     response.on_hover_text(tip)
 }

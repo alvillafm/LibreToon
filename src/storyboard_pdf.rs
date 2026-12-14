@@ -307,6 +307,20 @@ fn paint_page(page: &Page, title: &str, fps: u32, index: usize) -> Vec<u8> {
     );
     crate::exporter::raster_ui_rgb(&ctx, &mut output, (W * SCALE) as u32, (H * SCALE) as u32)
 }
+const PREVIEW_READY: &str = "storyboard-preview-ready";
+pub(crate) struct Dialog {
+    first: usize,
+    last: usize,
+    preview: Option<egui::TextureHandle>,
+    job: Option<std::sync::mpsc::Receiver<Result<egui::ColorImage, String>>>,
+    job_range: std::ops::Range<usize>,
+    source: Option<Document>,
+    error: String,
+}
+struct PdfOptions {
+    range: std::ops::Range<usize>,
+    preview: Option<std::sync::mpsc::Sender<Result<egui::ColorImage, String>>>,
+}
 pub(crate) fn write(
     doc: &Document,
     data: &Data,
@@ -315,6 +329,28 @@ pub(crate) fn write(
     progress: &AtomicUsize,
     cancel: &AtomicBool,
 ) -> Result<usize, String> {
+    write_options(
+        doc,
+        data,
+        title,
+        path,
+        progress,
+        cancel,
+        PdfOptions {
+            range: 0..data.panels.len(),
+            preview: None,
+        },
+    )
+}
+fn write_options(
+    doc: &Document,
+    data: &Data,
+    title: &str,
+    path: &Path,
+    progress: &AtomicUsize,
+    cancel: &AtomicBool,
+    options: PdfOptions,
+) -> Result<usize, String> {
     if !data.valid()
         || doc
             .layers
@@ -322,6 +358,9 @@ pub(crate) fn write(
             .is_none_or(|l| l.frames.len() != data.duration())
     {
         return Err("Invalid storyboard snapshot".into());
+    }
+    if options.range.is_empty() || options.range.end > data.panels.len() {
+        return Err("Invalid storyboard panel range".into());
     }
     let temporary = Temp(path.with_file_name(format!(
         ".libretoon-storyboard-{}.tmp",
@@ -350,6 +389,12 @@ pub(crate) fn write(
                 semantic.push('\n');
             }
         }
+        if let Some(send) = &options.preview {
+            let image =
+                egui::ColorImage::from_rgb([(W * SCALE) as usize, (H * SCALE) as usize], &rgb);
+            let _ = send.send(Ok(image));
+            return Err(PREVIEW_READY.into());
+        }
         pdf.page(&rgb, &semantic)?;
         page.items.clear();
         Ok(())
@@ -361,6 +406,11 @@ pub(crate) fn write(
     let mut y = 0.;
     let mut scene_id = None;
     for (index, panel) in data.panels.iter().enumerate() {
+        if !options.range.contains(&index) {
+            clock += panel.duration;
+            continue;
+        }
+
         if cancel.load(Ordering::Relaxed) {
             return Err("Storyboard PDF export cancelled".into());
         }
@@ -465,7 +515,185 @@ impl Editor {
         data.audio = doc.extras.media.tracks.clone();
         Ok((doc, data))
     }
-    pub(crate) fn export_storyboard_pdf(&mut self, ctx: &egui::Context) {
+    pub(crate) fn export_storyboard_pdf(&mut self, _ctx: &egui::Context) {
+        if !self.storyboard_active() || self.studio.export_job.is_some() {
+            return;
+        }
+        let count = self
+            .doc
+            .extras
+            .storyboard
+            .as_ref()
+            .map_or(0, |d| d.panels.len());
+        self.storyboard.pdf = Some(Dialog {
+            first: 1,
+            last: count,
+            preview: None,
+            job: None,
+            job_range: 0..0,
+            source: None,
+            error: String::new(),
+        });
+    }
+    pub(crate) fn storyboard_pdf_ui(&mut self, ctx: &egui::Context) {
+        let Some(mut dialog) = self.storyboard.pdf.take() else {
+            return;
+        };
+        if !self.storyboard_active() {
+            return;
+        }
+        let count = self
+            .doc
+            .extras
+            .storyboard
+            .as_ref()
+            .map_or(0, |d| d.panels.len());
+        if count == 0 {
+            return;
+        }
+        dialog.first = dialog.first.clamp(1, count);
+        dialog.last = dialog.last.clamp(dialog.first, count);
+        let range = dialog.first - 1..dialog.last;
+        if let Some(receive) = dialog.job.take() {
+            match receive.try_recv() {
+                Ok(Ok(image)) if dialog.job_range == range => {
+                    dialog.preview = Some(ctx.load_texture(
+                        "storyboard-pdf-preview",
+                        image,
+                        egui::TextureOptions::LINEAR,
+                    ));
+                }
+                Ok(Err(error)) => dialog.error = error,
+                Ok(_) => {}
+                Err(std::sync::mpsc::TryRecvError::Empty) => {
+                    dialog.job = Some(receive);
+                    ctx.request_repaint_after(std::time::Duration::from_millis(100));
+                }
+                Err(_) => dialog.error = crate::i18n::tr("PDF preview interrupted").into(),
+            }
+        }
+        let mut open = true;
+        let mut preview = false;
+        let mut export = false;
+        egui::Window::new(crate::i18n::tr("Export Storyboard PDF"))
+            .id(egui::Id::unique("storyboard-pdf-options"))
+            .open(&mut open)
+            .constrain_to(ctx.content_rect())
+            .max_height((ctx.content_rect().height() - 28.).max(200.))
+            .vscroll(true)
+            .show(ctx, |ui| {
+                ui.small(crate::i18n::tr(
+                    "Sketch panels and notes · no animation audio",
+                ));
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(crate::i18n::tr("First panel"));
+                    let a = ui
+                        .add(egui::DragValue::new(&mut dialog.first).range(1..=count))
+                        .changed();
+                    ui.label(crate::i18n::tr("Last panel"));
+                    let b = ui
+                        .add(egui::DragValue::new(&mut dialog.last).range(dialog.first..=count))
+                        .changed();
+                    if a || b {
+                        dialog.preview = None;
+                        dialog.error.clear();
+                    }
+                });
+                ui.horizontal_wrapped(|ui| {
+                    preview = crate::design::button(
+                        ui,
+                        crate::design::Icon::Eye,
+                        "Preview first PDF page",
+                        "Render the actual first page of the selected range",
+                        false,
+                        dialog.job.is_none(),
+                    )
+                    .clicked();
+                    export = crate::design::button(
+                        ui,
+                        crate::design::Icon::Pdf,
+                        "Export PDF…",
+                        "Choose the destination after reviewing the panel range",
+                        false,
+                        self.studio.export_job.is_none(),
+                    )
+                    .clicked();
+                });
+                if dialog.job.is_some() {
+                    ui.spinner();
+                    ui.label(crate::i18n::tr("Preparing PDF preview…"));
+                }
+                if let Some(texture) = &dialog.preview {
+                    ui.image((texture.id(), egui::vec2(260., 260. * H / W)));
+                    if dialog
+                        .source
+                        .as_ref()
+                        .is_some_and(|d| d.layers.identity() != self.doc.layers.identity())
+                    {
+                        ui.small(crate::i18n::tr("Artwork changed · refresh the preview"));
+                    }
+                }
+                if !dialog.error.is_empty() {
+                    ui.label(&dialog.error);
+                }
+            });
+        if preview {
+            self.finish_pending_pen();
+            self.finish_raster_stroke();
+            self.sync_exposures();
+            match self.storyboard_pdf_snapshot() {
+                Ok((doc, data)) => {
+                    let (send, receive) = std::sync::mpsc::channel();
+                    dialog.job = Some(receive);
+                    dialog.job_range = dialog.first - 1..dialog.last;
+                    dialog.source = Some(self.doc.clone());
+                    dialog.preview = None;
+                    let range = dialog.job_range.clone();
+                    let title = self
+                        .path
+                        .as_ref()
+                        .and_then(|p| p.file_stem())
+                        .map(|s| s.to_string_lossy().into_owned())
+                        .unwrap_or_else(|| "Storyboard".into());
+                    let ctx = ctx.clone();
+                    std::thread::spawn(move || {
+                        let path = std::env::temp_dir().join(format!(
+                            "libretoon-pdf-preview-{}.pdf",
+                            crate::features::id()
+                        ));
+                        let result = write_options(
+                            &doc,
+                            &data,
+                            &title,
+                            &path,
+                            &AtomicUsize::new(0),
+                            &AtomicBool::new(false),
+                            PdfOptions {
+                                range,
+                                preview: Some(send.clone()),
+                            },
+                        );
+                        if let Err(error) = result
+                            && error != PREVIEW_READY
+                        {
+                            let _ = send.send(Err(error));
+                        }
+                        ctx.request_repaint();
+                    });
+                }
+                Err(error) => dialog.error = error,
+            }
+        }
+        if export {
+            self.start_storyboard_pdf_export(ctx, dialog.first - 1..dialog.last);
+            if self.studio.export_job.is_none() {
+                self.storyboard.pdf = Some(dialog);
+            }
+        } else if open {
+            self.storyboard.pdf = Some(dialog);
+        }
+    }
+    fn start_storyboard_pdf_export(&mut self, ctx: &egui::Context, range: std::ops::Range<usize>) {
         if !self.storyboard_active() || self.studio.export_job.is_some() {
             return;
         }
@@ -511,14 +739,29 @@ impl Editor {
         self.studio.export_job = Some(receive);
         let ctx = ctx.clone();
         std::thread::spawn(move || {
-            let result = write(&doc, &data, &title, &path, &progress, &cancel)
-                .map(|_| path.clone())
-                .map_err(|error| {
-                    format!(
-                        "PDF export failed: {error}\nDestination: {}",
-                        path.display()
-                    )
-                });
+            let result = if range == (0..data.panels.len()) {
+                write(&doc, &data, &title, &path, &progress, &cancel)
+            } else {
+                write_options(
+                    &doc,
+                    &data,
+                    &title,
+                    &path,
+                    &progress,
+                    &cancel,
+                    PdfOptions {
+                        range,
+                        preview: None,
+                    },
+                )
+            }
+            .map(|_| path.clone())
+            .map_err(|error| {
+                format!(
+                    "PDF export failed: {error}\nDestination: {}",
+                    path.display()
+                )
+            });
             let _ = send.send(result);
             ctx.request_repaint();
         });
@@ -636,6 +879,66 @@ mod tests {
         }
         data.layers = doc.layers.clone();
         (doc, data)
+    }
+
+    #[test]
+    fn selected_pdf_range_and_first_page_preview_use_current_notes_and_preserve_sources() {
+        let (doc, data) = fixture();
+        let before = serde_json::to_value(&data).unwrap();
+        let path = std::env::temp_dir().join(format!("ux-range-{}.pdf", crate::features::id()));
+        let pages = write_options(
+            &doc,
+            &data,
+            "Test",
+            &path,
+            &AtomicUsize::new(0),
+            &AtomicBool::new(false),
+            PdfOptions {
+                range: 1..2,
+                preview: None,
+            },
+        )
+        .unwrap();
+        assert_eq!(pages, 1);
+        let bytes = std::fs::read(&path).unwrap();
+        assert!(bytes.starts_with(b"%PDF-1.7"));
+        std::fs::remove_file(&path).unwrap();
+        let (send, receive) = std::sync::mpsc::channel();
+        let result = write_options(
+            &doc,
+            &data,
+            "Test",
+            &path,
+            &AtomicUsize::new(0),
+            &AtomicBool::new(false),
+            PdfOptions {
+                range: 1..2,
+                preview: Some(send),
+            },
+        );
+        assert_eq!(result.err().as_deref(), Some(PREVIEW_READY));
+        let image = receive.recv().unwrap().unwrap();
+        assert_eq!(image.size, [(W * SCALE) as usize, (H * SCALE) as usize]);
+        if std::env::var_os("LIBRETOON_EIGHTH_UX").is_some() {
+            let path = Path::new("docs/UI_UX_EIGHTH_BATCH_2026-12-14/evidence/pdf-first-page.png");
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            let rgba: Vec<u8> = image
+                .pixels
+                .iter()
+                .flat_map(|p| p.to_srgba_unmultiplied())
+                .collect();
+            image::save_buffer(
+                path,
+                &rgba,
+                image.size[0] as u32,
+                image.size[1] as u32,
+                image::ColorType::Rgba8,
+            )
+            .unwrap();
+        }
+
+        assert!(!path.exists());
+        assert_eq!(serde_json::to_value(&data).unwrap(), before);
     }
     #[test]
     fn cancelled_pdf_preserves_existing_file() {

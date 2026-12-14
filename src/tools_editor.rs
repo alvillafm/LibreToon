@@ -77,7 +77,7 @@ impl Editor {
         let stroke_palette = if self.feature.stroke_gradient_on {
             None
         } else {
-            self.track_vector_color(self.color.to_array())
+            self.track_vector_color(self.color.to_srgba_unmultiplied())
         };
         for &(l, m) in &state.selected {
             let layer = &mut self.doc.layers[l];
@@ -89,7 +89,7 @@ impl Editor {
                 continue;
             }
             mark.stroke = true;
-            mark.color = self.color.to_array();
+            mark.color = self.color.to_srgba_unmultiplied();
             mark.width = width;
             mark.width_profile = self.width_profile.clone();
             mark.style.palette_stroke = stroke_palette;
@@ -132,42 +132,67 @@ impl Editor {
         self.style_transaction = false;
         self.style_selection = ids.to_vec();
         self.style_frame = self.frame;
-        if let Some(&(l, m)) = ids.first() {
-            let evaluated = crate::animation::marks(&self.doc.layers[l], self.frame);
-            let mark = &evaluated[m];
-            self.feature.gradient_on = mark.style.gradient.is_some();
-            if let Some(g) = &mark.style.gradient {
+        let mut evaluated = std::collections::BTreeMap::new();
+        let mut first = None;
+        let mut fill = None;
+        let mut stroke = None;
+        for &(l, m) in ids {
+            let Some(layer) = self.doc.layers.get(l) else {
+                continue;
+            };
+            let marks = evaluated
+                .entry(l)
+                .or_insert_with(|| crate::animation::marks(layer, self.frame));
+            let Some(mark) = marks.get(m) else {
+                continue;
+            };
+            if first.is_none() {
+                first = Some(mark.clone());
+            }
+            if fill.is_none() && crate::inspector_ux::editable_paint(mark) && mark.fill.is_some() {
+                fill = Some(mark.clone());
+            }
+            if stroke.is_none() && crate::inspector_ux::editable_paint(mark) && mark.stroke {
+                stroke = Some(mark.clone());
+            }
+            if fill.is_some() && stroke.is_some() {
+                break;
+            }
+        }
+        if let Some(first) = first {
+            let fill_mark = fill.as_ref().unwrap_or(&first);
+            let stroke_mark = stroke.as_ref().unwrap_or(&first);
+            self.feature.gradient_on = fill_mark.style.gradient.is_some();
+            if let Some(g) = &fill_mark.style.gradient {
                 self.feature.gradient = g.clone();
             } else {
                 self.feature
                     .gradient
-                    .fit(crate::vector::control_bounds(mark));
+                    .fit(crate::vector::control_bounds(fill_mark));
             }
-            self.feature.stroke_gradient_on = mark.style.stroke_gradient.is_some();
-            if let Some(g) = &mark.style.stroke_gradient {
+            self.feature.stroke_gradient_on = stroke_mark.style.stroke_gradient.is_some();
+            if let Some(g) = &stroke_mark.style.stroke_gradient {
                 self.feature.stroke_gradient = g.clone();
             } else {
                 self.feature
                     .stroke_gradient
-                    .fit(crate::vector::control_bounds(mark));
+                    .fit(crate::vector::control_bounds(stroke_mark));
             }
-            self.feature.start_cap = mark.style.start_cap;
-            self.feature.end_cap = mark.style.end_cap;
-            self.fill_enabled = mark.fill.is_some();
-            self.stroke_enabled = mark.stroke;
-            if let Some(c) = mark.fill {
+            self.feature.start_cap = stroke_mark.style.start_cap;
+            self.feature.end_cap = stroke_mark.style.end_cap;
+            self.fill_enabled = fill.is_some();
+            self.stroke_enabled = stroke.is_some();
+            self.active_fill = first.fill.is_some();
+            if let Some(mark) = fill {
+                let c = mark.fill.unwrap();
                 self.fill_color = Color32::from_rgb(c[0], c[1], c[2]);
-                self.active_fill = true;
             }
-            if mark.stroke {
+            if let Some(mark) = stroke {
                 let c = mark.color;
                 self.color = Color32::from_rgb(c[0], c[1], c[2]);
                 self.width = mark.width;
                 self.width_profile = mark.width_profile.clone();
                 self.width_preset = crate::width::Preset::Custom;
-                if mark.fill.is_none() {
-                    self.active_fill = false;
-                }
             }
         }
     }
@@ -184,8 +209,15 @@ impl Editor {
         }
         for &(l, m) in &self.canvas.selected {
             let mark = &mut self.doc.layers[l].frames[self.frame][m];
+            if !crate::inspector_ux::editable_paint(mark) {
+                continue;
+            }
             if fill && mark.fill.is_some() {
-                mark.fill = Some(self.fill_color.to_array());
+                mark.fill = Some(self.fill_color.to_srgba_unmultiplied());
+                if let Some(text) = mark.style.text.as_mut() {
+                    text.color = self.fill_color.to_srgba_unmultiplied();
+                    text.gradient = None;
+                }
                 mark.style.palette_fill = None;
                 mark.style.gradient = None;
                 self.feature.gradient_on = false;
@@ -193,13 +225,19 @@ impl Editor {
                 mark.style.light = 0;
             }
             if stroke && mark.stroke {
-                mark.color = self.color.to_array();
+                mark.color = self.color.to_srgba_unmultiplied();
+                if let Some(text) = mark.style.text.as_mut() {
+                    text.outline_color = mark.color;
+                }
                 mark.style.palette_stroke = None;
                 mark.style.stroke_gradient = None;
                 self.feature.stroke_gradient_on = false;
             }
             if width && mark.stroke {
                 mark.width = self.width;
+                if let Some(text) = mark.style.text.as_mut() {
+                    text.outline_width = self.width;
+                }
             }
             if profile && mark.stroke {
                 mark.width_profile = self.width_profile.clone();
@@ -208,37 +246,68 @@ impl Editor {
         self.recover();
     }
     pub fn selection_properties_ui(&mut self, ui: &mut egui::Ui) {
-        crate::design::category(ui, "SELECCIÓN");
-        ui.strong(format!(
-            "{} · {}",
-            crate::i18n::tr("Selección"),
-            self.canvas.selected.len()
-        ));
-        ui.add_space(12.);
-        let fill = self
-            .canvas
-            .selected
-            .iter()
-            .any(|&(l, m)| self.doc.layers[l].frames[self.frame][m].fill.is_some());
-        let stroke = self
-            .canvas
-            .selected
-            .iter()
-            .any(|&(l, m)| self.doc.layers[l].frames[self.frame][m].stroke);
+        crate::design::category(ui, "Fill and stroke");
+        if matches!(
+            self.tool,
+            Tool::Select
+                | Tool::Object
+                | Tool::Transform
+                | Tool::Lasso
+                | Tool::PolygonSelect
+                | Tool::Wand
+        ) {
+            self.selection_scope_ui(ui);
+        }
+        let summary = crate::inspector_ux::mixed(
+            self.canvas
+                .selected
+                .iter()
+                .filter_map(|&(l, m)| self.doc.layers.get(l)?.frames.get(self.frame)?.get(m)),
+        );
+        let fill = self.canvas.selected.iter().any(|&(l, m)| {
+            let mark = &self.doc.layers[l].frames[self.frame][m];
+            crate::inspector_ux::editable_paint(mark) && mark.fill.is_some()
+        });
+        let stroke = self.canvas.selected.iter().any(|&(l, m)| {
+            let mark = &self.doc.layers[l].frames[self.frame][m];
+            crate::inspector_ux::editable_paint(mark) && mark.stroke
+        });
         if fill {
+            if summary.fill {
+                ui.small(crate::i18n::tr(
+                    "Mixed fill colors or fill presence. A color edit affects selected fills only.",
+                ));
+            }
             crate::design::category(ui, "RELLENO");
             ui.horizontal(|ui| {
                 ui.label(crate::i18n::tr("Relleno"));
-                if ui.color_edit_button_srgba(&mut self.fill_color).changed() {
+                let mut color = self.selected_paint_color(true).unwrap_or(self.fill_color);
+                let response = ui.color_edit_button_srgba(&mut color);
+                #[cfg(test)]
+                ui.data_mut(|d| {
+                    d.insert_temp(egui::Id::unique("test-selected-fill-picker"), response.rect)
+                });
+                if response.changed() {
+                    self.fill_color = color;
                     self.change_selected_style(true, false, false, false);
                 }
             });
         }
         if stroke {
+            if summary.stroke {
+                ui.small(crate::i18n::tr("Mixed stroke colors or stroke presence."));
+            }
+            if summary.width {
+                ui.small(crate::i18n::tr(
+                    "Mixed stroke widths. Editing sets one width for selected strokes.",
+                ));
+            }
             crate::design::category(ui, "CONTORNO");
             ui.horizontal(|ui| {
                 ui.label(crate::i18n::tr("Contorno"));
-                if ui.color_edit_button_srgba(&mut self.color).changed() {
+                let mut color = self.selected_paint_color(false).unwrap_or(self.color);
+                if ui.color_edit_button_srgba(&mut color).changed() {
+                    self.color = color;
                     self.change_selected_style(false, true, false, false);
                 }
             });
@@ -252,7 +321,13 @@ impl Editor {
             {
                 self.change_selected_style(false, false, true, false);
             }
-            self.width_profile_ui(ui);
+            if self.tool == Tool::Width {
+                self.width_profile_ui(ui);
+            } else {
+                ui.collapsing(crate::i18n::tr("Stroke width profile"), |ui| {
+                    self.width_profile_ui(ui)
+                });
+            }
         }
     }
     pub fn cut_area_selection(&mut self, state: &mut Canvas, points: &[Pos2], add: bool) {

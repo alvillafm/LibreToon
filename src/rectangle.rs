@@ -176,13 +176,31 @@ pub(crate) fn create(a: Pos2, b: Pos2, radii: [f32; 4], style: &Mark) -> Mark {
     };
     primitive.render(style)
 }
-fn controls(ui: &mut egui::Ui, radii: &mut [f32; 4], linked: &mut bool, max: f32) -> bool {
+#[derive(Default)]
+struct Edit {
+    changed: bool,
+    mask: [bool; 4],
+    focus: Option<usize>,
+}
+#[derive(Clone)]
+struct Focus {
+    frame: usize,
+    ids: Vec<(usize, usize)>,
+    corner: usize,
+    tick: u64,
+}
+fn controls(ui: &mut egui::Ui, radii: &mut [f32; 4], linked: &mut bool, max: f32) -> Edit {
     use crate::{
         design::{self, Icon},
         i18n::tr,
     };
     design::category(ui, "Rectangle corners");
-    let mut changed = false;
+    let mut edit = Edit::default();
+    let last_id = ui.scope_id().with("last-corner");
+    let mut last = ui
+        .data(|d| d.get_temp::<usize>(last_id))
+        .unwrap_or(0)
+        .min(3);
     ui.horizontal(|ui| {
         design::draw(
             ui.painter(),
@@ -191,13 +209,22 @@ fn controls(ui: &mut egui::Ui, radii: &mut [f32; 4], linked: &mut bool, max: f32
             crate::themes::accent(),
         );
         ui.add_space(24.);
-        if ui.checkbox(linked, tr("Link corners")).changed() && *linked {
-            *radii = [radii[0]; 4];
-            changed = true;
+        if ui
+            .checkbox(linked, tr("Link corners"))
+            .on_hover_text(tr(
+                "Link copies the last edited corner to all four; top left is used initially.",
+            ))
+            .changed()
+            && *linked
+        {
+            *radii = [radii[last]; 4];
+            edit.changed = true;
+            edit.mask = [true; 4];
         }
         if design::button(ui, Icon::Undo, "", "Reset corner radii", false, true).clicked() {
             *radii = [0.; 4];
-            changed = true;
+            edit.changed = true;
+            edit.mask = [true; 4];
         }
     });
     egui::Grid::new("corner-radii")
@@ -235,11 +262,24 @@ fn controls(ui: &mut egui::Ui, radii: &mut [f32; 4], linked: &mut bool, max: f32
                                 "Bottom right",
                                 "Bottom left",
                             ][index]));
+                        #[cfg(test)]
+                        ui.data_mut(|d| {
+                            d.insert_temp(
+                                egui::Id::unique("test-corner-field").with(index),
+                                response.rect,
+                            )
+                        });
+                        if response.hovered() || response.has_focus() || response.dragged() {
+                            edit.focus = Some(index);
+                        }
                         if response.changed() {
+                            last = index;
+                            edit.mask[index] = true;
                             if *linked {
                                 *radii = [radii[index]; 4];
+                                edit.mask = [true; 4];
                             }
-                            changed = true;
+                            edit.changed = true;
                         }
                     })
                 });
@@ -248,7 +288,9 @@ fn controls(ui: &mut egui::Ui, radii: &mut [f32; 4], linked: &mut bool, max: f32
                 }
             }
         });
-    changed
+    ui.data_mut(|d| d.insert_temp(last_id, last));
+    ui.small(tr("Radii use document pixels. Oversized neighboring corners are proportionally limited to fit."));
+    edit
 }
 type Selection = Vec<(usize, usize, Primitive, Mark)>;
 fn selected_rectangles(editor: &Editor) -> Selection {
@@ -295,22 +337,52 @@ impl Editor {
         };
         let order = primitive.visual_order(self.visible_view_angle());
         let mut radii = order.map(|i| primitive.radii[i]);
-        let id = ui.scope_id().with("rectangle-corners-linked");
+        let id = ui.scope_id().with((
+            "rectangle-corners-linked",
+            self.frame,
+            &self.canvas.selected,
+        ));
         let mut linked = ui
             .data(|data| data.get_temp::<bool>(id))
             .unwrap_or(radii.iter().all(|r| *r == radii[0]));
-        let changed = controls(
+        let mixed = updates.iter().skip(1).any(|(_, _, p, _)| {
+            p.visual_order(self.visible_view_angle())
+                .map(|i| p.radii[i])
+                != radii
+        });
+        if mixed {
+            ui.small(crate::i18n::tr(
+                "Mixed radii: first object shown. Only edited corners change.",
+            ));
+        }
+        let edit = controls(
             ui,
             &mut radii,
             &mut linked,
             primitive.size[0].max(primitive.size[1]).max(500.),
         );
         ui.data_mut(|data| data.insert_temp(id, linked));
-        if changed {
-            self.apply_rectangle_radii(radii);
+        if let Some(corner) = edit.focus {
+            let focus = Focus {
+                frame: self.frame,
+                ids: self.canvas.selected.clone(),
+                corner,
+                tick: ui.ctx().cumulative_frame_nr(),
+            };
+            ui.data_mut(|d| d.insert_temp(egui::Id::unique("rectangle-focused-corner"), focus));
+        }
+        if edit.changed {
+            if edit.mask == [true; 4] {
+                self.apply_rectangle_radii(radii);
+            } else {
+                self.apply_rectangle_corner_edit(radii, edit.mask);
+            }
         }
     }
     pub(crate) fn apply_rectangle_radii(&mut self, radii: [f32; 4]) -> bool {
+        self.apply_rectangle_corner_edit(radii, [true; 4])
+    }
+    fn apply_rectangle_corner_edit(&mut self, radii: [f32; 4], mask: [bool; 4]) -> bool {
         if self.playing
             || !self.canvas.partial.is_empty()
             || radii
@@ -319,16 +391,15 @@ impl Editor {
         {
             return false;
         }
+        let angle = self.visible_view_angle();
         let updates: Vec<_> = selected_rectangles(self)
             .into_iter()
             .filter_map(|(l, m, mut primitive, mark)| {
                 let mut local = primitive.radii;
-                for (i, index) in primitive
-                    .visual_order(self.canvas.angle)
-                    .into_iter()
-                    .enumerate()
-                {
-                    local[index] = radii[i];
+                for (i, index) in primitive.visual_order(angle).into_iter().enumerate() {
+                    if mask[i] {
+                        local[index] = radii[i];
+                    }
                 }
                 if primitive.radii == local {
                     return None;
@@ -353,6 +424,70 @@ impl Editor {
     }
 }
 
+impl Editor {
+    pub(crate) fn paint_rectangle_focus(
+        &self,
+        ctx: &egui::Context,
+        painter: &egui::Painter,
+        base: crate::canvas::View,
+        state: &crate::canvas::Canvas,
+    ) {
+        let Some(focus) =
+            ctx.data(|d| d.get_temp::<Focus>(egui::Id::unique("rectangle-focused-corner")))
+        else {
+            return;
+        };
+        if focus.frame != self.frame
+            || focus.ids != state.selected
+            || ctx.cumulative_frame_nr().saturating_sub(focus.tick) > 1
+        {
+            return;
+        }
+        for &(l, m) in state.selected.iter().take(64) {
+            let Some(layer) = self
+                .doc
+                .layers
+                .get(l)
+                .filter(|l| l.visible && !l.options.locked)
+            else {
+                continue;
+            };
+            let marks = crate::animation::marks(layer, self.frame);
+            let Some(mark) = marks.get(m) else {
+                continue;
+            };
+            let Some(p) = Primitive::from_mark(mark) else {
+                continue;
+            };
+            let view = self.camera_depth_view(base, l);
+            let index = p.visual_order(view.angle)[focus.corner];
+            let [w, h] = p.size;
+            let corner = p.map(
+                [
+                    Pos2::ZERO,
+                    Pos2::new(w, 0.),
+                    Pos2::new(w, h),
+                    Pos2::new(0., h),
+                ][index],
+            );
+            let pos = view.screen(corner);
+            if painter.clip_rect().expand(15.).contains(pos) {
+                painter.circle_filled(pos, 7., crate::themes::palette().panel);
+                painter.circle_stroke(pos, 7., egui::Stroke::new(2., crate::themes::accent()));
+                painter.text(
+                    pos + Vec2::new(11., -11.),
+                    egui::Align2::LEFT_BOTTOM,
+                    crate::i18n::tr(
+                        ["Top left", "Top right", "Bottom right", "Bottom left"][focus.corner],
+                    ),
+                    egui::FontId::proportional(12.),
+                    crate::themes::accent(),
+                );
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -367,6 +502,85 @@ mod tests {
                 ..Default::default()
             },
         )
+    }
+    #[test]
+    fn hovering_corner_field_sets_visual_reference_without_editing_geometry() {
+        let ctx = egui::Context::default();
+        let mut e = Editor::new(&eframe::CreationContext::_new_kittest(ctx.clone()));
+        e.doc = crate::fresh_document();
+        e.studio.prefs.saving.enabled = false;
+        e.tool = crate::canvas::Tool::Select;
+        e.doc.layers[0].frames[0] = vec![shape()].into();
+        e.canvas.selected = vec![(0, 0)];
+        let before = serde_json::to_vec(&e.doc).unwrap();
+        let tick = |e: &mut Editor, events| {
+            let mut out = ctx.run_ui(
+                egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, Vec2::new(320., 500.))),
+                    events,
+                    ..Default::default()
+                },
+                |ui| e.rectangle_properties_ui(ui),
+            );
+            out.textures_delta.clear();
+        };
+        tick(&mut e, vec![]);
+        tick(&mut e, vec![]);
+        let pos = ctx
+            .data(|d| d.get_temp::<egui::Rect>(egui::Id::unique("test-corner-field").with(0usize)))
+            .unwrap()
+            .center();
+        tick(&mut e, vec![egui::Event::PointerMoved(pos)]);
+        let focus = ctx
+            .data(|d| d.get_temp::<Focus>(egui::Id::unique("rectangle-focused-corner")))
+            .unwrap();
+        assert_eq!(focus.corner, 0);
+        assert_eq!(focus.ids, vec![(0, 0)]);
+        assert_eq!(before, serde_json::to_vec(&e.doc).unwrap());
+    }
+    #[test]
+    fn editing_one_corner_preserves_other_radii_on_each_rectangle_and_undo() {
+        let ctx = egui::Context::default();
+        let mut e = Editor::new(&eframe::CreationContext::_new_kittest(ctx));
+        e.doc = crate::fresh_document();
+        e.studio.prefs.saving.enabled = false;
+        let a = create(
+            Pos2::new(10., 10.),
+            Pos2::new(210., 110.),
+            [1., 2., 3., 4.],
+            &Mark {
+                fill: Some([10, 20, 30, 70]),
+                ..Default::default()
+            },
+        );
+        let b = create(
+            Pos2::new(310., 10.),
+            Pos2::new(510., 110.),
+            [11., 12., 13., 14.],
+            &Mark {
+                fill: Some([20, 30, 40, 90]),
+                ..Default::default()
+            },
+        );
+        e.doc.layers[0].frames[0] = vec![a.clone(), b.clone()].into();
+        e.canvas.selected = vec![(0, 0), (0, 1)];
+        assert!(e.apply_rectangle_corner_edit([25., 2., 3., 4.], [true, false, false, false]));
+        let a2 = &e.doc.layers[0].frames[0][0];
+        let b2 = &e.doc.layers[0].frames[0][1];
+        assert_eq!(
+            a2.style.rounded_rectangle.as_ref().unwrap().radii,
+            [25., 2., 3., 4.]
+        );
+        assert_eq!(
+            b2.style.rounded_rectangle.as_ref().unwrap().radii,
+            [25., 12., 13., 14.]
+        );
+        assert_eq!(a2.fill, a.fill);
+        assert_eq!(b2.fill, b.fill);
+        assert!(a2.style.linked_outline_fill && b2.style.linked_outline_fill);
+        assert!(!e.apply_rectangle_corner_edit([25., 0., 0., 0.], [true, false, false, false]));
+        e.history(false);
+        assert!(e.doc.layers[0].frames[0][0] == a && e.doc.layers[0].frames[0][1] == b);
     }
     #[test]
     fn visual_corners_follow_mirrored_axes_and_creation_drag_direction() {

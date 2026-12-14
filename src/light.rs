@@ -1913,11 +1913,34 @@ impl Editor {
         let mut new_caster = None;
         let mut paint_target = None;
         design::category(ui, "Light receivers");
+        if !light.receivers.is_empty() {
+            for receiver in light.receivers.iter().take(4) {
+                let name = match receiver {
+                    Receiver::Layer(id) => self
+                        .doc
+                        .layers
+                        .iter()
+                        .find(|l| l.options.light_receiver == Some(*id))
+                        .map(|l| l.name.as_str()),
+                    Receiver::Folder(id) => self
+                        .doc
+                        .extras
+                        .folders
+                        .iter()
+                        .find(|f| f.id == *id)
+                        .map(|f| f.name.as_str()),
+                };
+                ui.small(name.unwrap_or(tr("Missing receiver")));
+            }
+            if light.receivers.len() > 4 {
+                ui.small(format!("+{}", light.receivers.len() - 4));
+            }
+        }
         if design::button(
             ui,
             Icon::Eye,
             "Solo in preview",
-            "",
+            "Only this light in the viewport. Export still uses all enabled lights.",
             self.post.solo_light,
             true,
         )
@@ -1972,147 +1995,153 @@ impl Editor {
             } else {
                 "Selected receivers are lit separately."
             }));
-            design::category(ui, "Light mask");
-            let targets = self.light_mask_targets(&updated);
-            let brush = design::button(
-                ui,
-                Icon::Brush,
-                "Light mask brush",
-                "",
-                false,
-                !targets.is_empty(),
-            );
-            if targets.len() == 1 {
-                if brush.clicked() {
-                    paint_target = Some(targets[0].1);
-                }
-            } else {
-                egui::Popup::menu(&brush).show(|ui| {
-                    for (name, target) in &targets {
-                        if design::button(ui, Icon::Mask, name, "", false, true).clicked() {
-                            paint_target = Some(*target);
-                            ui.close();
-                        }
-                    }
-                });
-            }
-            egui::ComboBox::from_id_salt("light-mask-mode")
-                .selected_text(tr(updated.mask_mode.name()))
-                .show_ui(ui, |ui| {
-                    for mode in [MaskMode::PaintLight, MaskMode::Protect, MaskMode::Ignore] {
-                        ui.selectable_value(&mut updated.mask_mode, mode, tr(mode.name()));
-                    }
-                });
-            if updated.uses_mask() {
-                control(
+            ui.collapsing(tr("Light mask"), |ui| {
+                let targets = self.light_mask_targets(&updated);
+                let brush = design::button(
                     ui,
-                    Icon::Blur,
-                    "Mask feather",
-                    &mut updated.mask_feather,
-                    0. ..=128.,
+                    Icon::Brush,
+                    "Light mask brush",
+                    "",
+                    false,
+                    !targets.is_empty(),
                 );
-            }
-            design::category(ui, "Cast shadow");
-            ui.menu_button(tr("Shadow floor"), |ui| {
-                if ui.button(tr("No cast shadow")).clicked() {
-                    updated.shadow = None;
-                }
-                for (index, layer) in self
-                    .doc
-                    .layers
-                    .iter()
-                    .enumerate()
-                    .take(light_index)
-                    .rev()
-                    .filter(|(_, layer)| {
-                        !crate::post::is_adjustment(layer)
-                            && layer.options.height_guide.is_none()
-                            && !layer.options.light_mask
-                    })
-                {
-                    let selected = updated
-                        .shadow
-                        .as_ref()
-                        .is_some_and(|shadow| Some(shadow.floor) == layer.options.light_receiver);
-                    if ui.selectable_label(selected, &layer.name).clicked() {
-                        new_floor = Some(index);
+                if targets.len() == 1 {
+                    if brush.clicked() {
+                        paint_target = Some(targets[0].1);
                     }
+                } else {
+                    egui::Popup::menu(&brush).show(|ui| {
+                        for (name, target) in &targets {
+                            if design::button(ui, Icon::Mask, name, "", false, true).clicked() {
+                                paint_target = Some(*target);
+                                ui.close();
+                            }
+                        }
+                    });
                 }
-            });
-            if let Some(shadow) = &mut updated.shadow {
-                ui.checkbox(&mut shadow.follow_light, tr("Follow light"));
-                if shadow.follow_light {
+                egui::ComboBox::from_id_salt("light-mask-mode")
+                    .selected_text(tr(updated.mask_mode.name()))
+                    .show_ui(ui, |ui| {
+                        for mode in [MaskMode::PaintLight, MaskMode::Protect, MaskMode::Ignore] {
+                            ui.selectable_value(&mut updated.mask_mode, mode, tr(mode.name()));
+                        }
+                    });
+                if updated.uses_mask() {
                     control(
                         ui,
-                        Icon::Depth,
-                        "Occluder height",
-                        &mut shadow.height,
-                        0. ..=1024.,
+                        Icon::Blur,
+                        "Mask feather",
+                        &mut updated.mask_feather,
+                        0. ..=128.,
                     );
                 }
-                ui.menu_button(tr("Shadow caster"), |ui| {
-                    if ui
-                        .selectable_label(shadow.caster.is_none(), tr("All artwork above receiver"))
-                        .clicked()
-                    {
-                        shadow.caster = None;
-                        ui.close();
+            });
+            ui.collapsing(tr("Cast shadow"), |ui| {
+                ui.menu_button(tr("Shadow floor"), |ui| {
+                    if ui.button(tr("No cast shadow")).clicked() {
+                        updated.shadow = None;
                     }
-                    let mut above_receiver = false;
-                    for (index, candidate) in self.doc.layers.iter().enumerate().take(light_index) {
-                        if candidate.options.light_receiver == Some(shadow.floor) {
-                            above_receiver = true;
-                            continue;
-                        }
-                        if above_receiver
-                            && !crate::post::is_adjustment(candidate)
-                            && candidate.options.height_guide.is_none()
-                            && !candidate.options.light_mask
-                            && ui
-                                .selectable_label(
-                                    shadow.caster.is_some()
-                                        && shadow.caster == candidate.options.light_receiver,
-                                    &candidate.name,
-                                )
-                                .clicked()
-                        {
-                            new_caster = Some(index);
-                            ui.close();
+                    for (index, layer) in self
+                        .doc
+                        .layers
+                        .iter()
+                        .enumerate()
+                        .take(light_index)
+                        .rev()
+                        .filter(|(_, layer)| {
+                            !crate::post::is_adjustment(layer)
+                                && layer.options.height_guide.is_none()
+                                && !layer.options.light_mask
+                        })
+                    {
+                        let selected = updated.shadow.as_ref().is_some_and(|shadow| {
+                            Some(shadow.floor) == layer.options.light_receiver
+                        });
+                        if ui.selectable_label(selected, &layer.name).clicked() {
+                            new_floor = Some(index);
                         }
                     }
                 });
-                ui.small(tr(
-                    "Artwork above the floor and in the receiver list casts the shadow.",
-                ));
-                control(
-                    ui,
-                    Icon::Focus,
-                    "Shadow X",
-                    &mut shadow.offset[0],
-                    -1024. ..=1024.,
-                );
-                control(
-                    ui,
-                    Icon::Focus,
-                    "Shadow Y",
-                    &mut shadow.offset[1],
-                    -1024. ..=1024.,
-                );
-                control(
-                    ui,
-                    Icon::Blur,
-                    "Shadow softness",
-                    &mut shadow.softness,
-                    0. ..=128.,
-                );
-                control(
-                    ui,
-                    Icon::ShadeBrush,
-                    "Shadow opacity",
-                    &mut shadow.strength,
-                    0. ..=1.,
-                );
-            }
+                if let Some(shadow) = &mut updated.shadow {
+                    ui.checkbox(&mut shadow.follow_light, tr("Follow light"));
+                    if shadow.follow_light {
+                        control(
+                            ui,
+                            Icon::Depth,
+                            "Occluder height",
+                            &mut shadow.height,
+                            0. ..=1024.,
+                        );
+                    }
+                    ui.menu_button(tr("Shadow caster"), |ui| {
+                        if ui
+                            .selectable_label(
+                                shadow.caster.is_none(),
+                                tr("All artwork above receiver"),
+                            )
+                            .clicked()
+                        {
+                            shadow.caster = None;
+                            ui.close();
+                        }
+                        let mut above_receiver = false;
+                        for (index, candidate) in
+                            self.doc.layers.iter().enumerate().take(light_index)
+                        {
+                            if candidate.options.light_receiver == Some(shadow.floor) {
+                                above_receiver = true;
+                                continue;
+                            }
+                            if above_receiver
+                                && !crate::post::is_adjustment(candidate)
+                                && candidate.options.height_guide.is_none()
+                                && !candidate.options.light_mask
+                                && ui
+                                    .selectable_label(
+                                        shadow.caster.is_some()
+                                            && shadow.caster == candidate.options.light_receiver,
+                                        &candidate.name,
+                                    )
+                                    .clicked()
+                            {
+                                new_caster = Some(index);
+                                ui.close();
+                            }
+                        }
+                    });
+                    ui.small(tr(
+                        "Artwork above the floor and in the receiver list casts the shadow.",
+                    ));
+                    control(
+                        ui,
+                        Icon::Focus,
+                        "Shadow X",
+                        &mut shadow.offset[0],
+                        -1024. ..=1024.,
+                    );
+                    control(
+                        ui,
+                        Icon::Focus,
+                        "Shadow Y",
+                        &mut shadow.offset[1],
+                        -1024. ..=1024.,
+                    );
+                    control(
+                        ui,
+                        Icon::Blur,
+                        "Shadow softness",
+                        &mut shadow.softness,
+                        0. ..=128.,
+                    );
+                    control(
+                        ui,
+                        Icon::ShadeBrush,
+                        "Shadow opacity",
+                        &mut shadow.strength,
+                        0. ..=1.,
+                    );
+                }
+            });
         });
         if updated != *light
             || new_receiver.is_some()
@@ -2170,7 +2199,11 @@ impl Editor {
             .unwrap()
             .kind;
         design::category(ui, kind.name());
-        ui.small(tr("Illuminates the visible artwork below this track."));
+        ui.small(&self.doc.layers[self.layer].name);
+        self.compositing_preview_notice(ui);
+        ui.small(tr(
+            "Lights affect receivers below their track. Choose receivers to limit the result.",
+        ));
         let light = self.doc.layers[self.layer].options.light.as_ref().unwrap();
         let original = light.at(self.frame);
         let mut value = original;
@@ -2179,6 +2212,11 @@ impl Editor {
         let mut gobo_symbol = None;
         ui.add_enabled_ui(!self.doc.layers[self.layer].options.locked, |ui| {
             design::category(ui, "Light source");
+            ui.horizontal(|ui| {
+                ui.label(tr("Color"));
+                ui.color_edit_button_srgb(&mut value.color);
+            });
+            control(ui, Icon::Bulb, "Intensity", &mut value.intensity, 0. ..=2.);
             if matches!(kind, Kind::Point | Kind::Spot) {
                 control(
                     ui,
@@ -2201,7 +2239,6 @@ impl Editor {
                     &mut value.radius,
                     1. ..=20_000.,
                 );
-                control(ui, Icon::Tween, "Falloff", &mut value.falloff, 0.25..=5.);
             }
             if kind != Kind::Point {
                 control(
@@ -2214,105 +2251,116 @@ impl Editor {
             }
             if kind == Kind::Spot {
                 control(ui, Icon::Rotate, "Cone angle", &mut value.cone, 4. ..=170.);
-                egui::ComboBox::from_id_salt("spot-gobo")
-                    .selected_text(tr(value.gobo.name()))
-                    .show_ui(ui, |ui| {
-                        for pattern in [
-                            Gobo::None,
-                            Gobo::Blinds,
-                            Gobo::Window,
-                            Gobo::Leaves,
-                            Gobo::Library,
-                        ] {
-                            if pattern == Gobo::Library && light.gobo_matte.is_none() {
-                                continue;
+                ui.collapsing(tr("Light pattern"), |ui| {
+                    egui::ComboBox::from_id_salt("spot-gobo")
+                        .selected_text(tr(value.gobo.name()))
+                        .show_ui(ui, |ui| {
+                            for pattern in [
+                                Gobo::None,
+                                Gobo::Blinds,
+                                Gobo::Window,
+                                Gobo::Leaves,
+                                Gobo::Library,
+                            ] {
+                                if pattern == Gobo::Library && light.gobo_matte.is_none() {
+                                    continue;
+                                }
+                                ui.selectable_value(&mut value.gobo, pattern, tr(pattern.name()));
                             }
-                            ui.selectable_value(&mut value.gobo, pattern, tr(pattern.name()));
+                        });
+                    ui.menu_button(tr("Use symbol as gobo"), |ui| {
+                        for symbol in &self.doc.extras.symbols {
+                            if ui.button(&symbol.name).clicked() {
+                                gobo_symbol = Some(symbol.id);
+                                ui.close();
+                            }
                         }
                     });
-                ui.menu_button(tr("Use symbol as gobo"), |ui| {
-                    for symbol in &self.doc.extras.symbols {
-                        if ui.button(&symbol.name).clicked() {
-                            gobo_symbol = Some(symbol.id);
-                            ui.close();
-                        }
-                    }
-                });
-                if value.gobo != Gobo::None {
-                    control(
-                        ui,
-                        Icon::Transform,
-                        "Gobo offset",
-                        &mut value.gobo_offset,
-                        -2. ..=2.,
-                    );
-                }
-            }
-            if matches!(kind, Kind::RimShadow | Kind::Spot) {
-                control(
-                    ui,
-                    Icon::Blur,
-                    "Edge softness",
-                    &mut value.softness,
-                    0. ..=1.,
-                );
-            }
-            if kind == Kind::RimShadow {
-                ui.checkbox(&mut value.preserve_lines, tr("Preserve line art"));
-            }
-            for (icon, name, field, range) in [
-                (Icon::Bulb, "Intensity", &mut value.intensity, 0. ..=2.),
-                (Icon::Depth, "Elevation", &mut value.elevation, 5. ..=85.),
-            ] {
-                control(ui, icon, name, field, range);
-            }
-            ui.horizontal(|ui| {
-                ui.label(tr("Color"));
-                ui.color_edit_button_srgb(&mut value.color);
-            });
-            design::category(ui, "Surface shading");
-            for (icon, name, field, range) in [
-                (Icon::Depth, "Relief", &mut value.relief, 0. ..=1.),
-                (Icon::Ellipse, "Bevel width", &mut value.bevel, 1. ..=240.),
-                (
-                    Icon::Grid,
-                    "Texture relief",
-                    &mut value.texture_relief,
-                    0. ..=1.,
-                ),
-                (
-                    Icon::ShadeBrush,
-                    "Shadow strength",
-                    &mut value.shadow,
-                    0. ..=1.,
-                ),
-                (
-                    Icon::LightBrush,
-                    "Specular strength",
-                    &mut value.specular,
-                    0. ..=1.,
-                ),
-                (Icon::Focus, "Gloss", &mut value.gloss, 2. ..=96.),
-            ] {
-                control(ui, icon, name, field, range);
-            }
-            egui::ComboBox::from_id_salt("light-shading")
-                .selected_text(if value.steps < 2 {
-                    tr("Smooth shading").into()
-                } else {
-                    format!("{} · {}", tr("Cel shading"), value.steps)
-                })
-                .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut value.steps, 0, tr("Smooth shading"));
-                    for steps in 2..=5 {
-                        ui.selectable_value(
-                            &mut value.steps,
-                            steps,
-                            format!("{} · {steps}", tr("Cel shading")),
+                    if value.gobo != Gobo::None {
+                        control(
+                            ui,
+                            Icon::Transform,
+                            "Gobo offset",
+                            &mut value.gobo_offset,
+                            -2. ..=2.,
                         );
                     }
                 });
+            }
+            ui.collapsing(tr("Surface and shading"), |ui| {
+                if matches!(kind, Kind::Point | Kind::Spot) {
+                    control(ui, Icon::Tween, "Falloff", &mut value.falloff, 0.25..=5.);
+                }
+                if matches!(kind, Kind::RimShadow | Kind::Spot) {
+                    control(
+                        ui,
+                        Icon::Blur,
+                        "Edge softness",
+                        &mut value.softness,
+                        0. ..=1.,
+                    );
+                }
+                if kind == Kind::RimShadow {
+                    ui.checkbox(&mut value.preserve_lines, tr("Preserve line art"));
+                }
+                control(
+                    ui,
+                    Icon::Depth,
+                    "Elevation",
+                    &mut value.elevation,
+                    5. ..=85.,
+                );
+                design::category(ui, "Surface shading");
+                for (icon, name, field, range) in [
+                    (Icon::Depth, "Relief", &mut value.relief, 0. ..=1.),
+                    (Icon::Ellipse, "Bevel width", &mut value.bevel, 1. ..=240.),
+                    (
+                        Icon::Grid,
+                        "Texture relief",
+                        &mut value.texture_relief,
+                        0. ..=1.,
+                    ),
+                    (
+                        Icon::ShadeBrush,
+                        "Shadow strength",
+                        &mut value.shadow,
+                        0. ..=1.,
+                    ),
+                    (
+                        Icon::LightBrush,
+                        "Specular strength",
+                        &mut value.specular,
+                        0. ..=1.,
+                    ),
+                    (Icon::Focus, "Gloss", &mut value.gloss, 2. ..=96.),
+                ] {
+                    control(ui, icon, name, field, range);
+                }
+                egui::ComboBox::from_id_salt("light-shading")
+                    .selected_text(if value.steps < 2 {
+                        tr("Smooth shading").into()
+                    } else {
+                        format!("{} · {}", tr("Cel shading"), value.steps)
+                    })
+                    .show_ui(ui, |ui| {
+                        ui.selectable_value(&mut value.steps, 0, tr("Smooth shading"));
+                        for steps in 2..=5 {
+                            ui.selectable_value(
+                                &mut value.steps,
+                                steps,
+                                format!("{} · {steps}", tr("Cel shading")),
+                            );
+                        }
+                    });
+            });
             design::category(ui, "Light keyframes");
+            ui.small(tr(if light.keyed(self.frame) {
+                "Editing a light key at this frame."
+            } else if light.keys.is_empty() && self.frame == 0 {
+                "Editing the base light. Add a key to start animation."
+            } else {
+                "Changing a value creates a light key at this frame."
+            }));
             ui.horizontal(|ui| {
                 insert = design::button(
                     ui,

@@ -19,7 +19,7 @@
   </a>
 </p>
 
-**LibreToon 1.1.0 · Storyboard Edition** is a free, open-source 2D animation application built from scratch in **Rust** for **Windows, macOS and Linux**. Draw with vectors or pixels, animate frame by frame, build reusable character rigs, and composite scenes with cameras, lights and effects in one workspace.
+**LibreToon 1.2.0 · UI Edition** is a free, open-source 2D animation application built from scratch in **Rust** for **Windows, macOS and Linux**. Draw with vectors or pixels, animate frame by frame, build reusable character rigs, and composite scenes with cameras, lights and effects in one workspace.
 
 <p align="center"><img src="https://i.imgur.com/0qjDPEz.png" width="1050" alt="LibreToon interface"></p>
 
@@ -27,9 +27,13 @@
 
 > LibreToon is our independent reimagining of what an “Animate 2” could have been: a drawing-first animation workflow with its own Rust implementation. Projects use the native `.ltoon` format. FLA import and export exchange supported artwork and animation; compatibility reports identify omissions and approximations. ActionScript is not supported.
 
-[Download LibreToon](https://github.com/alvillafm/LibreToon/releases) · [Read the Wiki](https://alvillafm.github.io/LibreToon/) · [Start the tutorials](manual/learn/index.md) · [1.1.0 Storyboard Edition release notes](docs/RELEASE_NOTES_1.1.0.md)
+[Download LibreToon](https://github.com/alvillafm/LibreToon/releases) · [Read the Wiki](https://alvillafm.github.io/LibreToon/) · [Start the tutorials](manual/learn/index.md) · [1.2.0 UI Edition release notes](docs/RELEASE_NOTES_1.2.0.md)
 
-## 1.1.0 · Storyboard Edition
+## 1.2.0 · UI Edition
+
+UI Edition completes the interface audit while keeping LibreToon's visual style: a more adaptable workspace, clearer drawing and rigging inspectors, consistent icons, a searchable shortcut catalogue and focused keyboard behavior. Animation, Storyboard and Rigging keep separate panel layouts. Color controls remain visible below the scrolling tool rail, with larger regular buttons and compact sizing on shorter screens.
+
+Storyboard PDF export now offers a panel range and an actual first-page preview. Draft opacity is adjustable without changing exported animation. Audio tracks support solo alongside mute and editing locks, with the same audible-track policy for playback and export. Library reference analysis runs on demand in the background and enables referenced/unreferenced filters without scanning the project on each search keystroke.
 
 Plan shots, draw an animatic and animate from your sketches in the same project. **Tools → Storyboard** opens an independent sketch workspace; **Return to animation** restores the animation. Storyboard drawings and sound are stored in the native project, separately from the finished animation.
 
@@ -96,8 +100,28 @@ Plan shots, draw an animatic and animate from your sketches in the same project.
 - **Show storyboard draft** beside Onion Skin displays a translucent reference for the current animation scene and frame. Panel durations never extend the animation scene; panels outside its current duration simply remain beyond the playhead.
 - Normal animation rendering and export exclude storyboard artwork and its soundtrack. Save, recovery and native `.ltoon` files retain both workspaces.
 
+Storyboard workflow refinements:
+
+- A **full panel notes editor** stays usable at any timeline zoom, with notes preserved in Storyboard PDF. Open from **Panel notes** or click a narrow notes cell.
+- **Before/after insertion markers** make panel drops explicit. **Ripple trim** changes following panel timing while audio clips keep their positions.
+- **Ctrl/Cmd + wheel** zooms the shared timeline around the cursor; Fit animatic includes all panels and audio. Edge scrolling is limited to active drags.
+- **Audio** groups import and track creation. Recording shows its start frame, level and new voice track destination, with a finishing state after Stop. A completed take reports whether the last panel was extended.
+- Audio track **mute** affects playback and export; **lock** protects clip editing. Clip settings show frames and seconds. Panel notes and Fit animatic are searchable, configurable actions in **Preferences → Shortcuts**.
+
+Inspector and vector editing refinements:
+
+- Brush width, applicable opacity and smoothing are shown before collapsible tablet, gradient and cap options. Nodes and Width tools prioritize their own controls; text spacing and secondary object settings are collapsible.
+- Selected fill/stroke pickers show the artwork's alpha; selection sampling keeps the existing opaque defaults for new painting. Explicit color edits and new vector artwork store straight RGBA without applying alpha twice.
+- Mixed style/radius values are identified. Editing one rectangle corner preserves the other corners on each selected rectangle; linked corners explicitly copy the last edited corner. Hovering a radius highlights its corner on the canvas.
+- **Preview Delete** highlights the selected geometry, including fragments, without changing artwork. Trim explains stroke versus fill removal and their layer scope; existing red hover previews are preserved.
+- **Inspect linked outline** reports missing, ambiguous or changed source references and highlights source paths. Existing relinking and Shift+Bucket recalculation remain available.
+- Bucket shows its active-layer frame/keyframe scope. Node controls show open/closed path counts and visual tangent explanations.
+
 ### Property Curves
 
+- **Timing / Values tabs** distinguish tween progress from real property values, with contextual guidance for objects, rigging, cameras, lights and effects.
+- **Graph navigation:** frame ruler and property units, Fit all / Fit selection, cursor-anchored wheel zoom (Shift: time only, Ctrl: values only), and Alt-drag empty space to pan. Empty-space drag selects keys.
+- **Focused graph shortcuts:** Ctrl/Cmd+A, C and V, Delete/Backspace and F to fit. Paste collisions require an explicit Replace existing keys option; rejected moves and retiming display a reason.
 - **Absolute value channels** for selected artwork: X/Y position, rotation, scale, opacity, brightness and tint amount. Open from Properties or **Tools → Property Curves**.
 - **Bone, Puppet pin, camera, light and FX channels** in the animation graph, alongside existing shared and independent timing curves. Enable an absolute override only for properties you want to edit numerically.
 - **Visual Bézier tangent handles**, linked tangents or Alt-drag to break them, plus Hold, Linear and Smooth interpolation.
@@ -141,6 +165,12 @@ Plan shots, draw an animatic and animate from your sketches in the same project.
 - **16 post-processing effects:** Hue/Saturation, Color Levels, Bézier Color Curves, Bloom/Glow, Vignette, Color Integration, Gaussian Blur, Lens Blur, Sharpen, Exposure/Contrast, Posterize, Outline, Inner Shadow, Directional Blur, Grain/Paper Texture and RGB Separation.
 - Reusable **FX stack and lighting presets**, including `.ltfx` and `.ltlights` import/export.
 
+### Rigging, lighting and effect inspectors
+
+Rig inspectors distinguish skeleton building, rest anchors, weight painting, animated poses and pose tests, including whether changes create keys. Selected bones, parents and pieces remain visible; secondary face controls can be folded away. Light inspectors keep color, intensity, position and range prominent, with shading, patterns, masks and cast shadows in expandable groups. Receiver names and light-key state explain where edits apply.
+
+Effect stacks show their processing order and support both drag reordering and earlier/later buttons, preserving animated effect keys and curve channels. Global viewport switches for lights, effects and camera blur do not change export; a compact indicator restores full preview. The eye on an individual effect enables it for preview and export. The export dialog makes this distinction explicit.
+
 ### Viewport and performance
 
 - **WGPU-accelerated lighting and compositing** on compatible hardware, with direct presentation of GPU-resident viewport frames and a compatible fallback rendering path.
@@ -182,9 +212,13 @@ Batch-export scenes or animation tags and save reusable export presets.
 
 - **Windows, macOS and Linux**, including Intel/Apple Silicon macOS packages and x64/ARM64 Linux AppImage and DEB packages.
 - **Command search — Ctrl/Cmd+K**, searchable Preferences, configurable keyboard shortcuts and a contextual **Command Helper**.
+- **Shortcut catalogue:** 71 configurable actions alongside tool bindings, searchable by command, chord or family, with unassigned/conflict filters. Groups, node modes/path operations, scene/panel navigation and full-preview restoration are included. Current bindings appear in command menus and relevant helper hints.
+- **Shortcut profiles:** import/export versioned JSON containing only key bindings. Imports are reviewed and validated before application; conflicting or invalid profiles leave existing bindings unchanged. Reset explicitly affects shortcuts only. New/reset profiles include Ctrl/Cmd+G / Shift+Ctrl/Cmd+G for local groups and F5–F7 exposure/keyframe commands; existing custom assignments are preserved.
 - Light/dark themes, multilingual interface options, resizable panels and floating character controls.
 - Home project rows with horizontal scrolling, recent/in-progress projects, and editable examples for animation, rigging, lighting and depth/focus.
 - **In-app update checking** and supported installation-update workflows.
+
+[UI audit closure and verification](docs/UI_UX_AUDIT_1.1.0_2026-12-13/CLOSURE_1.2.0.md)
 
 ## Learn LibreToon
 

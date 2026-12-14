@@ -51,6 +51,7 @@ mod helper_process;
 mod i18n;
 mod image_sequence;
 mod inspector;
+mod inspector_ux;
 #[cfg(test)]
 mod interaction_ux_tests;
 mod keyboard_edit;
@@ -94,6 +95,7 @@ mod scenes;
 mod sequencer;
 mod shape_mask;
 mod shared;
+mod shortcut_preferences;
 mod shortcuts;
 mod spatial;
 mod startup;
@@ -113,6 +115,8 @@ mod themes;
 mod tools_editor;
 mod tween_edit;
 mod typography;
+#[cfg(test)]
+mod ui_closure_tests;
 mod update_install;
 mod updater;
 mod ux;
@@ -563,8 +567,9 @@ impl eframe::App for Editor {
                             false,
                         );
                         ui.heading(format!(
-                            "LibreToon {} · Storyboard Edition",
-                            env!("CARGO_PKG_VERSION")
+                            "LibreToon {} · {}",
+                            env!("CARGO_PKG_VERSION"),
+                            crate::EDITION
                         ));
                     });
                     ui.separator();
@@ -588,12 +593,16 @@ impl eframe::App for Editor {
         }
     }
 }
+pub(crate) const EDITION: &str = "UI Edition";
+pub(crate) fn application_title() -> String {
+    format!("LibreToon {} · {}", env!("CARGO_PKG_VERSION"), EDITION)
+}
 fn main() -> eframe::Result {
     if let Some(result) = update_install::helper_entry() {
         return result;
     }
     let result = eframe::run_native(
-        "LibreToon 1.1.0 · Storyboard Edition",
+        &application_title(),
         eframe::NativeOptions {
             renderer: eframe::Renderer::Wgpu,
             wgpu_options: startup::gpu_configuration(),

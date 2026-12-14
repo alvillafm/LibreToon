@@ -1,0 +1,18 @@
+warning: hard linking files in the incremental compilation cache failed. copying files instead. consider moving the cache directory to a file system which supports hard linking in session dir `\\?\C:\Users\alvar\Documents\Codex\2026-10-29\hol\outputs\LibreToon\target\debug\incremental\libretoon-3hr1zl9sslcl4\s-hp2q2qj010-1urwftc-working`
+
+warning: `libretoon` (bin "libretoon" test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.73s
+     Running unittests src\main.rs (target\debug\deps\libretoon-991bf09d36db4c54.exe)
+
+running 1 test
+test ux::visual_qa::sixth_ux_visual_qa ... rig-build: logical [1366.0 900.0], scale 1, canvas [[76.0 146.0] - [1017.7 640.0]]
+rig-pose: logical [1024.0 900.0], scale 1, canvas [[76.0 146.0] - [764.0 640.0]]
+rig-weights: logical [1366.0 900.0], scale 1, canvas [[76.0 146.0] - [1017.7 640.0]]
+point-light: logical [1366.0 900.0], scale 1, canvas [[76.0 146.0] - [1017.7 640.0]]
+spot-light-compact: logical [1024.0 900.0], scale 1, canvas [[76.0 146.0] - [768.0 640.0]]
+fx-order: logical [1366.0 900.0], scale 1, canvas [[76.0 146.0] - [1017.7 640.0]]
+fx-preview-light: logical [1024.0 900.0], scale 1, canvas [[76.0 146.0] - [740.0 640.0]]
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 718 filtered out; finished in 14.54s
+

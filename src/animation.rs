@@ -378,6 +378,7 @@ pub struct State {
     pub(crate) space_press: Option<(f64, bool)>,
     pub(crate) exposure_sheet: bool,
     pub(crate) graph_open: bool,
+    pub(crate) graph_values: bool,
     graph_selected: usize,
     graph_channel: Option<usize>,
     graph_handle: Option<usize>,
@@ -400,7 +401,7 @@ pub struct State {
     pub camera_mode: usize,
     pub thumbnail_cache: crate::paint::RenderCache,
 }
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Hash, Debug)]
 enum GraphTarget {
     Pin {
         binding: usize,
@@ -570,17 +571,23 @@ impl Editor {
         if !ctx.input(|input| input.pointer.primary_down()) {
             self.animation.graph_transaction = false;
         }
-        egui::Window::new(tr("Animation curves"))
+        let mut object_values = false;
+        egui::Window::new(tr("Property Curves"))
             .id(egui::Id::unique("animation-graph"))
             .open(&mut open)
             .default_width(560.)
             .default_height(500.)
             .default_pos(canvas.left_top() + Vec2::splat(12.))
-            .constrain_to(canvas)
-            .max_width((canvas.width() - 24.).max(120.))
-            .max_height((canvas.height() - 32.).max(48.))
+            .constrain_to(ctx.content_rect().shrink(8.))
+            .max_width((ctx.content_rect().width() - 24.).max(120.))
+            .max_height((ctx.content_rect().height() - 40.).max(160.))
             .vscroll(true)
             .show(ctx, |ui| {
+                ui.horizontal(|ui|{
+                    ui.selectable_value(&mut self.animation.graph_values,false,tr("Timing"));
+                    if ui.selectable_value(&mut self.animation.graph_values,true,tr("Values")).clicked() && self.animation.graph_selected==0 {object_values=true;}
+                });
+                ui.small(tr(if self.animation.graph_values {"Values set actual properties. Timing changes how a tween progresses."} else {"Timing controls tween progress, from 0% to 100%. It does not change endpoint values."}));
                 ui.horizontal_wrapped(|ui| {
                     for (index, (icon, name)) in [
                         (Icon::Tween, "Motion tween"),
@@ -635,7 +642,12 @@ impl Editor {
                         _=>Default::default()
                     };
                     let value_phase=if let GraphTarget::Camera(i)=target {self.frame.saturating_sub(self.doc.extras.cameras[i].start) as f32/frames.saturating_sub(1).max(1) as f32}else{phase.unwrap_or(0.)};
-                    crate::property_channels::segment_editor(ui,&mut curve,&names,&first,&last,frames,value_phase);
+                    if self.animation.graph_values {
+                        if matches!(target,GraphTarget::Drawing{..}) {
+                            if button(ui,Icon::Object,"Object values","Select artwork to edit absolute properties",false,true).clicked(){object_values=true;}
+                        }else {ui.push_id(target,|ui|{ui.add_enabled_ui(!self.playing,|ui|{crate::property_channels::segment_editor(ui,&mut curve,&names,&first,&last,frames,value_phase);});});}
+                    } else {
+                    ui.add_enabled_ui(!self.playing, |ui| {
                     let labels: &[&str] = match target {
                         GraphTarget::Drawing { layer, tween } if !self.doc.layers[layer].options.tweens[tween].shape => &["Position X", "Position Y", "Rotation", "Scale X", "Scale Y"],
                         GraphTarget::Camera(_) => &["Position X", "Position Y", "Rotation", "Zoom"],
@@ -683,13 +695,24 @@ impl Editor {
                         curve.channels = channels;
                     }
 
+                    });
+                    }
+                    if self.playing {ui.label(tr("Pause playback to edit keys."));}
                     if curve != *old && curve.valid() {
                         edit = Some((target, curve));
                     }
                 } else {
-                    ui.label(tr("No keyframes"));
+                    ui.label(tr(match self.animation.graph_selected {
+                        0=>"Select a tween on an unlocked artwork layer. Use Values for individual objects.",
+                        1=>"Select an animated camera segment.",2=>"Select a bone with pose keys.",3=>"Select a light layer with animation keys.",4=>"Select an adjustment layer with effect keys.",_=>"Select a Puppet pin with animation keys.",
+                    }));
+                    if self.animation.graph_selected==0 && button(ui,Icon::Object,"Object values","Select artwork to edit absolute properties",false,true).clicked(){object_values=true;}
                 }
             });
+        if object_values {
+            open = false;
+            self.property_curves_requested = true;
+        }
         self.animation.graph_open = open;
         if let Some((target, curve)) = edit {
             if !self.animation.graph_transaction {

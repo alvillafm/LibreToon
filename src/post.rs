@@ -1530,6 +1530,38 @@ pub(crate) struct State {
     band_drag: Option<BandDrag>,
 }
 impl Editor {
+    pub(crate) fn restore_compositing_preview(&mut self) {
+        self.post.hidden = false;
+        self.post.hide_lights = false;
+        self.post.solo_light = false;
+        self.depth.hide_blur = false;
+    }
+
+    pub(crate) fn compositing_preview_notice(&mut self, ui: &mut egui::Ui) {
+        let simplified = self.post.hidden
+            || self.post.hide_lights
+            || self.post.solo_light
+            || self.depth.hide_blur;
+        if simplified {
+            ui.small(tr(
+                "Simplified viewport · export keeps enabled lights, effects and camera blur.",
+            ));
+            if button(
+                ui,
+                Icon::Eye,
+                "Restore full preview",
+                "Does not change the document",
+                false,
+                true,
+            )
+            .clicked()
+            {
+                self.restore_compositing_preview();
+                ui.ctx().request_repaint();
+            }
+        }
+    }
+
     pub(crate) fn cancel_adjustment_drag(&mut self) {
         self.post.band_drag = None;
         self.post.transaction = false;
@@ -1899,6 +1931,7 @@ impl Editor {
     pub(crate) fn adjustment_properties(&mut self, ui: &mut egui::Ui) {
         let layer = self.layer;
         let frame = self.frame;
+        self.compositing_preview_notice(ui);
         let data = &self.doc.layers[layer];
         let Some(mut base) = data.options.adjustment.clone() else {
             return;
@@ -1928,6 +1961,7 @@ impl Editor {
         let mut effects = before.clone();
         let mut stack_edits = Vec::new();
         ui.heading(tr("Adjustment layer"));
+        ui.small(&self.doc.layers[layer].name);
         let mut target = data.options.fx_target;
         let mut target_layer = None;
         ui.add_enabled_ui(!locked, |ui| {
@@ -1970,12 +2004,31 @@ impl Editor {
                 }
             });
         });
-        if target.is_some() {
+        if let Some(receiver) = target {
+            let name = match receiver {
+                crate::light::Receiver::Layer(id) => self
+                    .doc
+                    .layers
+                    .iter()
+                    .find(|l| l.options.light_receiver == Some(id))
+                    .map(|l| l.name.as_str()),
+                crate::light::Receiver::Folder(id) => self
+                    .doc
+                    .extras
+                    .folders
+                    .iter()
+                    .find(|f| f.id == id)
+                    .map(|f| f.name.as_str()),
+            };
+            ui.label(name.unwrap_or(tr("Missing receiver")));
             ui.small(tr("Effects apply to the selected layer or folder below."));
         } else {
             ui.small(tr("Effects apply to all visible layers below this layer."));
         }
-        ui.small(tr("Effects run from bottom to top. Drag to reorder."));
+        ui.small(tr(
+            "Processing order: 1 first, then 2. Drag or use arrows to reorder.",
+        ));
+        ui.small(tr("The eye enables an effect for both preview and export."));
         ui.horizontal(|ui| {
             for (icon, label, action, enabled) in [
                 (
@@ -2046,9 +2099,10 @@ impl Editor {
                 }
             });
             let mut reorder = None;
+            let effect_count = effects.len();
             for (i, effect) in effects.iter_mut().enumerate().rev() {
                 let row = ui
-                    .horizontal(|ui| {
+                    .horizontal_wrapped(|ui| {
                         if button(
                             ui,
                             if effect.enabled {
@@ -2057,7 +2111,7 @@ impl Editor {
                                 Icon::EyeOff
                             },
                             "",
-                            "Show / Hide effect",
+                            "Enable / Disable effect in preview and export",
                             effect.enabled,
                             true,
                         )
@@ -2069,8 +2123,8 @@ impl Editor {
                         let response = button(
                             ui,
                             effect.kind.icon(),
-                            effect.kind.name(),
-                            "",
+                            &format!("{} · {}", i + 1, tr(effect.kind.name())),
+                            "Select effect settings",
                             selected,
                             true,
                         );
@@ -2083,6 +2137,25 @@ impl Editor {
                         }
                         if drag.drag_started() {
                             drag.dnd_set_drag_payload(EffectDrag(i));
+                        }
+                        let later = button(
+                            ui,
+                            Icon::StepFront,
+                            "",
+                            "Process later",
+                            false,
+                            i + 1 < effect_count,
+                        );
+                        #[cfg(test)]
+                        ui.ctx().data_mut(|d| {
+                            d.insert_temp(egui::Id::unique("test-fx-later").with(i), later.rect)
+                        });
+                        if later.clicked() {
+                            reorder = Some((i, i + 2));
+                        }
+                        if button(ui, Icon::StepBack, "", "Process earlier", false, i > 0).clicked()
+                        {
+                            reorder = Some((i, i - 1));
                         }
                     })
                     .response;
@@ -2820,5 +2893,173 @@ mod tests {
         doc.layers[1].visible = false;
         let pixels = render(&doc);
         assert_eq!(&pixels[left..left + 3], &[255, 0, 0]);
+    }
+}
+
+#[cfg(test)]
+mod sixth_ux_tests {
+    use super::*;
+    fn editor(ctx: &egui::Context) -> Editor {
+        let mut e = Editor::new(&eframe::CreationContext::_new_kittest(ctx.clone()));
+        e.doc = crate::fresh_document();
+        e.layer = 0;
+        e.frame = 0;
+        e.recovery = std::env::temp_dir().join("sixth-ux-test-recovery.json");
+        e.studio.prefs.saving.enabled = false;
+        e
+    }
+    fn tick(ctx: &egui::Context, e: &mut Editor, events: Vec<egui::Event>) {
+        ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    Pos2::ZERO,
+                    Vec2::new(340., 1000.),
+                )),
+                events,
+                ..Default::default()
+            },
+            |ui| {
+                egui::CentralPanel::default().show(ui, |ui| {
+                    e.adjustment_properties(ui);
+                });
+            },
+        )
+        .textures_delta
+        .clear();
+    }
+    #[test]
+    fn effect_order_arrows_reorder_animated_keys_and_channels_and_undo() {
+        let ctx = egui::Context::default();
+        let mut e = editor(&ctx);
+        let effects: crate::shared::SharedVec<_> =
+            vec![Effect::new(Kind::Hue), Effect::new(Kind::Glow)].into();
+        let mut band = Band::default();
+        band.set_key(0, effects.clone());
+        band.set_key(12, effects.clone());
+        band.keys[0].ease = Some(crate::animation::Curve {
+            absolute: vec![
+                crate::property_channels::Channel {
+                    property: 0,
+                    ..Default::default()
+                },
+                crate::property_channels::Channel {
+                    property: 28,
+                    ..Default::default()
+                },
+            ]
+            .into(),
+            ..Default::default()
+        });
+        e.doc.layers[0].options.adjustment = Some(effects);
+        e.doc.layers[0].options.adjustment_bands = Some(vec![band].into());
+        let before = serde_json::to_value(&e.doc).unwrap();
+        tick(&ctx, &mut e, vec![]);
+        tick(&ctx, &mut e, vec![]);
+        assert_eq!(
+            serde_json::to_value(&e.doc).unwrap(),
+            before,
+            "Rendering inspector must not modify keys"
+        );
+        let r = ctx
+            .data(|d| d.get_temp::<egui::Rect>(egui::Id::unique("test-fx-later").with(0usize)))
+            .unwrap();
+        for pressed in [true, false] {
+            tick(
+                &ctx,
+                &mut e,
+                vec![
+                    egui::Event::PointerMoved(r.center()),
+                    egui::Event::PointerButton {
+                        pos: r.center(),
+                        pressed,
+                        button: egui::PointerButton::Primary,
+                        modifiers: Default::default(),
+                    },
+                ],
+            );
+        }
+        let options = &e.doc.layers[0].options;
+        assert_eq!(options.adjustment.as_ref().unwrap()[0].kind, Kind::Glow);
+        for key in &options.adjustment_bands.as_ref().unwrap()[0].keys {
+            assert_eq!(key.effects[0].kind, Kind::Glow);
+        }
+        let curve = options.adjustment_bands.as_ref().unwrap()[0].keys[0]
+            .ease
+            .as_ref()
+            .unwrap();
+        assert_eq!(curve.absolute[0].property, 26);
+        assert_eq!(curve.absolute[1].property, 2);
+        e.history(false);
+        assert_eq!(serde_json::to_value(&e.doc).unwrap(), before);
+        e.doc.layers[0].options.locked = true;
+        let locked = serde_json::to_value(&e.doc).unwrap();
+        tick(&ctx, &mut e, vec![]);
+        let r = ctx
+            .data(|d| d.get_temp::<egui::Rect>(egui::Id::unique("test-fx-later").with(0usize)))
+            .unwrap();
+        for pressed in [true, false] {
+            tick(
+                &ctx,
+                &mut e,
+                vec![
+                    egui::Event::PointerMoved(r.center()),
+                    egui::Event::PointerButton {
+                        pos: r.center(),
+                        pressed,
+                        button: egui::PointerButton::Primary,
+                        modifiers: Default::default(),
+                    },
+                ],
+            );
+        }
+        assert_eq!(
+            serde_json::to_value(&e.doc).unwrap(),
+            locked,
+            "Locked effect rows must not reorder"
+        );
+    }
+    #[test]
+    fn restoring_compositing_preview_does_not_change_export_document_or_history() {
+        let ctx = egui::Context::default();
+        let mut e = editor(&ctx);
+        e.doc.layers[0].options.light = Some(crate::light::Light::new(
+            640,
+            480,
+            crate::light::Kind::Point,
+        ));
+        let before = serde_json::to_value(&e.doc).unwrap();
+        let undo = e.undo.len();
+        e.post.hidden = true;
+        e.post.hide_lights = true;
+        e.post.solo_light = true;
+        e.depth.hide_blur = true;
+        e.restore_compositing_preview();
+        assert!(!e.post.hidden && !e.post.hide_lights && !e.post.solo_light && !e.depth.hide_blur);
+        assert_eq!(serde_json::to_value(&e.doc).unwrap(), before);
+        assert_eq!(e.undo.len(), undo);
+    }
+    #[test]
+    fn light_basic_and_advanced_inspectors_do_not_add_keys_when_viewed() {
+        let ctx = egui::Context::default();
+        for kind in [
+            crate::light::Kind::Point,
+            crate::light::Kind::Spot,
+            crate::light::Kind::Ambient,
+        ] {
+            let mut e = editor(&ctx);
+            e.doc.layers[0].options.light = Some(crate::light::Light::new(640, 480, kind));
+            let before = serde_json::to_value(&e.doc).unwrap();
+            for _ in 0..3 {
+                ctx.run_ui(Default::default(), |ui| {
+                    egui::CentralPanel::default().show(ui, |ui| {
+                        e.light_properties(ui);
+                    });
+                })
+                .textures_delta
+                .clear();
+            }
+            assert_eq!(serde_json::to_value(&e.doc).unwrap(), before);
+            assert!(e.undo.is_empty());
+        }
     }
 }

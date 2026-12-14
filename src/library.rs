@@ -24,7 +24,7 @@ pub struct Folder {
     pub color: [u8; 4],
     pub collapsed: bool,
 }
-#[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Asset {
     Folder(u64),
     Symbol(u64),
@@ -36,10 +36,79 @@ pub struct LibraryState {
     pub selected: Option<Asset>,
     pub(crate) query: String,
     pub(crate) kind_filter: usize,
+    pub(crate) usage_filter: usize,
+    usage_snapshot: Option<crate::Document>,
+    usage_cancel: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
+    used: HashSet<Asset>,
+    usage_job: Option<(crate::Document, std::sync::mpsc::Receiver<HashSet<Asset>>)>,
     pub(crate) drag: Option<Asset>,
     rename: Option<(Asset, String)>,
     focus: bool,
     usage: Option<(Asset, Vec<(String, usize)>)>,
+}
+fn usage_key(doc: &crate::Document) -> [usize; 5] {
+    [
+        doc.layers.identity(),
+        doc.extras.scenes.identity(),
+        doc.extras.symbols.identity(),
+        doc.extras.media.tracks.identity(),
+        doc.extras.media.assets.identity(),
+    ]
+}
+#[cfg(test)]
+fn referenced_assets(doc: &crate::Document, editing: Option<u64>) -> HashSet<Asset> {
+    referenced_assets_cancelable(doc, editing, &std::sync::atomic::AtomicBool::new(false))
+}
+fn referenced_assets_cancelable(
+    doc: &crate::Document,
+    editing: Option<u64>,
+    cancel: &std::sync::atomic::AtomicBool,
+) -> HashSet<Asset> {
+    let mut used = HashSet::new();
+    let mut cels = HashSet::new();
+    let mut scan = |layers: &[crate::document::Layer], tracks: &[crate::media::Track]| {
+        for layer in layers {
+            for cel in &layer.frames {
+                if cancel.load(std::sync::atomic::Ordering::Relaxed) {
+                    return;
+                }
+                if !cels.insert(cel.identity()) {
+                    continue;
+                }
+                for (index, mark) in cel.iter().enumerate() {
+                    if index % 256 == 0 && cancel.load(std::sync::atomic::Ordering::Relaxed) {
+                        return;
+                    }
+                    if let Some(instance) = &mark.style.instance {
+                        used.insert(Asset::Symbol(instance.symbol));
+                    }
+                    if let Some(id) = mark.style.media_image {
+                        used.insert(Asset::Media(id));
+                    }
+                }
+            }
+        }
+        for track in tracks {
+            for id in track.asset_ids() {
+                used.insert(Asset::Media(id));
+            }
+        }
+    };
+    scan(&doc.layers, &doc.extras.media.tracks);
+    for (i, scene) in doc.extras.scenes.iter().enumerate() {
+        if i != doc.extras.active_scene || editing.is_some() {
+            scan(&scene.layers, &scene.media_tracks);
+        }
+    }
+    for symbol in &doc.extras.symbols {
+        if editing != Some(symbol.id) {
+            scan(&symbol.layers, &[]);
+        }
+    }
+    if let Some(board) = &doc.extras.storyboard {
+        scan(&board.layers, &board.audio);
+    }
+    used
 }
 impl Library {
     pub fn is_empty(&self) -> bool {
@@ -434,6 +503,26 @@ impl Editor {
         usage
     }
 
+    pub(crate) fn refresh_library_usage(&mut self, ctx: &egui::Context) {
+        if self.assets.usage_job.is_some() {
+            return;
+        }
+        let source = self.doc.clone();
+        let snapshot = source.clone();
+        let editing = self.feature.symbol_stack.last().map(|e| e.3);
+        let ctx = ctx.clone();
+        let (send, receive) = std::sync::mpsc::channel();
+        self.assets.usage_job = Some((source, receive));
+        let cancel = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        self.assets.usage_cancel = Some(cancel.clone());
+        std::thread::spawn(move || {
+            let used = referenced_assets_cancelable(&snapshot, editing, &cancel);
+            if !cancel.load(std::sync::atomic::Ordering::Relaxed) {
+                let _ = send.send(used);
+            }
+            ctx.request_repaint();
+        });
+    }
     pub fn asset_library_ui(&mut self, ui: &mut egui::Ui) {
         let library_rect = ui.available_rect_before_wrap();
         ui.heading(tr("Biblioteca"));
@@ -450,12 +539,15 @@ impl Editor {
                 "",
                 "Clear filters",
                 false,
-                !self.assets.query.is_empty() || self.assets.kind_filter != 0,
+                !self.assets.query.is_empty()
+                    || self.assets.kind_filter != 0
+                    || self.assets.usage_filter != 0,
             )
             .clicked()
             {
                 self.assets.query.clear();
                 self.assets.kind_filter = 0;
+                self.assets.usage_filter = 0;
             }
         });
         const TYPES: [&str; 5] = ["All resources", "Symbols", "Images", "Video", "Audio"];
@@ -466,7 +558,75 @@ impl Editor {
                     ui.selectable_value(&mut self.assets.kind_filter, i, tr(label));
                 }
             });
-        let filtering = !self.assets.query.trim().is_empty() || self.assets.kind_filter != 0;
+        if let Some((source, receive)) = self.assets.usage_job.take() {
+            match receive.try_recv() {
+                Ok(used) => {
+                    self.assets.used = used;
+                    self.assets.usage_snapshot = Some(source);
+                }
+                Err(std::sync::mpsc::TryRecvError::Empty) => {
+                    self.assets.usage_job = Some((source, receive));
+                    ui.ctx()
+                        .request_repaint_after(std::time::Duration::from_millis(100));
+                }
+                Err(_) => {
+                    self.status = tr("Resource analysis interrupted").into();
+                }
+            }
+        }
+        ui.horizontal_wrapped(|ui| {
+            egui::ComboBox::from_id_salt("library-usage-filter")
+                .selected_text(tr(
+                    ["Any usage", "Referenced", "Unreferenced"][self.assets.usage_filter.min(2)]
+                ))
+                .show_ui(ui, |ui| {
+                    for (i, label) in ["Any usage", "Referenced", "Unreferenced"]
+                        .iter()
+                        .enumerate()
+                    {
+                        ui.selectable_value(&mut self.assets.usage_filter, i, tr(label));
+                    }
+                });
+            if design::button(
+                ui,
+                Icon::Info,
+                "Refresh usage",
+                "Analyze references in scenes, symbols and storyboard",
+                false,
+                self.assets.usage_job.is_none(),
+            )
+            .clicked()
+            {
+                self.refresh_library_usage(ui.ctx());
+            }
+            if self.assets.usage_job.is_some()
+                && design::button(
+                    ui,
+                    Icon::Close,
+                    "Cancel analysis",
+                    "Keep the previous complete reference index",
+                    false,
+                    true,
+                )
+                .clicked()
+            {
+                if let Some(cancel) = self.assets.usage_cancel.take() {
+                    cancel.store(true, std::sync::atomic::Ordering::Relaxed);
+                }
+                self.assets.usage_job = None;
+            }
+        });
+        let usage_ready = self
+            .assets
+            .usage_snapshot
+            .as_ref()
+            .is_some_and(|d| usage_key(d) == usage_key(&self.doc));
+        if self.assets.usage_filter != 0 && !usage_ready {
+            ui.small(tr(if self.assets.usage_job.is_some(){"Analyzing references…"}else{"Refresh usage to filter current references. No resources are deleted automatically."}));
+        }
+        let filtering = !self.assets.query.trim().is_empty()
+            || self.assets.kind_filter != 0
+            || self.assets.usage_filter != 0;
         ui.add_space(6.);
         let mut new_folder = false;
         let mut inspect_usage = None;
@@ -524,6 +684,13 @@ impl Editor {
             list = filtered_rows(self, &self.assets.query, self.assets.kind_filter);
         } else {
             rows(self, None, 0, &mut list);
+        }
+        if self.assets.usage_filter != 0 {
+            list.retain(|(asset, _)| {
+                usage_ready
+                    && matches!(asset, Asset::Media(_) | Asset::Symbol(_))
+                    && (self.assets.used.contains(asset) == (self.assets.usage_filter == 1))
+            });
         }
         if list.is_empty() {
             ui.small(tr(
@@ -673,7 +840,7 @@ impl Editor {
                         ui.painter().galley(
                             text_rect.min + Vec2::new(0., 4.),
                             galley,
-                            crate::themes::color(Color32::WHITE),
+                            crate::themes::palette().text,
                         );
                     }
                     // Register the row above the thumbnail's click widget, so
@@ -1114,5 +1281,35 @@ impl Editor {
         if let Some(id) = edit {
             self.enter_symbol(id);
         }
+    }
+}
+
+#[cfg(test)]
+mod closure_usage_tests {
+    use super::*;
+    #[test]
+    fn usage_snapshot_finds_symbol_and_media_references_without_mutating_art() {
+        let mut doc = crate::fresh_document();
+        let mut mark = crate::Mark::default();
+        mark.style.media_image = Some(42);
+        mark.style.instance = Some(crate::features::Instance {
+            symbol: 7,
+            matrix: crate::rig::IDENTITY,
+            mode: crate::features::Playback::Loop,
+            first: 0,
+            born: 0,
+            clock: Default::default(),
+        });
+        doc.layers[0].frames[0].push(mark);
+        let source = doc.clone();
+        let before = serde_json::to_value(&doc).unwrap();
+        let used = referenced_assets(&source, None);
+        assert!(used.contains(&Asset::Symbol(7)) && used.contains(&Asset::Media(42)));
+        assert!(!used.contains(&Asset::Media(99)));
+        assert_eq!(serde_json::to_value(&doc).unwrap(), before);
+        let key = usage_key(&source);
+        doc.layers[0].frames[0].clear();
+        assert_ne!(usage_key(&doc), key);
+        assert!(referenced_assets(&source, None).contains(&Asset::Media(42)));
     }
 }

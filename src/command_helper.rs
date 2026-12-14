@@ -17,6 +17,16 @@ const STORYBOARD_HINTS: &[Hint] = &[
     ),
     ("Clone icon", "Duplicate a panel independently"),
     (
+        "Panel notes",
+        "Edit full notes without changing panel duration",
+    ),
+    ("Ctrl + wheel", "Zoom timeline around the cursor"),
+    ("Audio menu", "Import sound or add an audio track"),
+    (
+        "Track speaker / lock",
+        "Mute playback and export / protect clip editing",
+    ),
+    (
         "Record / Stop recording",
         "Capture a voice-over take from the playhead",
     ),
@@ -26,7 +36,7 @@ const STORYBOARD_HINTS: &[Hint] = &[
     ),
     (
         "Drag sound clip / edges",
-        "Move / trim global animatic audio",
+        "Move / trim clips on animatic audio tracks",
     ),
     (
         "Return to animation",
@@ -34,6 +44,15 @@ const STORYBOARD_HINTS: &[Hint] = &[
     ),
 ];
 const CURVE_HINTS: &[Hint] = &[
+    ("{cmd} + A / C / V", "Select all / copy / paste graph keys"),
+    ("Delete / Backspace", "Delete selected graph keys"),
+    ("F", "Fit graph keys"),
+    ("Escape", "Clear graph selection or release focus"),
+    (
+        "Wheel / Shift+wheel / Ctrl+wheel",
+        "Zoom both axes / time / values",
+    ),
+    ("Alt + drag empty graph", "Pan graph"),
     ("Shift + click key", "Select multiple property keys"),
     ("Drag keys", "Move selected property keys"),
     ("Bezier: drag white handle", "Adjust tangent slope"),
@@ -375,9 +394,30 @@ impl Editor {
         let mut lines = vec![format!("{}  {}", self.tool.name(), shortcut)];
         if self.storyboard_active() {
             lines.push("Storyboard · sketches stay separate from animation".into());
-            lines.push("Click panel · select | Drag body · reorder | Drag edges · trim".into());
+            lines.push(
+                tr("Click panel · select | Drag body · reorder | Drag edges · ripple trim").into(),
+            );
+            lines.push(tr("Ctrl+wheel · zoom timeline | Panel notes · full editor | Audio · import / add track").into());
         }
 
+        let actions: &[crate::shortcuts::Action] = match self.tool {
+            Tool::Node => &[
+                crate::shortcuts::Action::NodeConnect,
+                crate::shortcuts::Action::NodeOpen,
+                crate::shortcuts::Action::SimplifyPath,
+            ],
+            Tool::Select | Tool::Object | Tool::Transform => &[
+                crate::shortcuts::Action::GroupSelection,
+                crate::shortcuts::Action::UngroupSelection,
+            ],
+            _ => &[],
+        };
+        for action in actions {
+            let key = self.action_hint(*action);
+            if key != "—" && self.action_unavailable(*action).is_none() {
+                lines.push(format!("{} · {}", key, tr(action.name())));
+            }
+        }
         lines.extend(
             self.helper_gestures()
                 .iter()

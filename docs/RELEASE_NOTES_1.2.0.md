@@ -1,0 +1,58 @@
+# LibreToon 1.2.0 · UI Edition
+
+A complete interface refinement based on the UI/UX audit, preserving LibreToon's visual style and existing projects.
+
+## Workspace and navigation
+
+- More adaptable panels, a compact timeline and stable inspector tabs.
+- Separate panel layouts for Animation, Storyboard and Rigging, with one action to restore the workspace.
+- Larger regular tool buttons, readable section labels and a compact rail on short displays. Color controls stay visible below the tool list.
+- Clearer contextual states, keyboard focus outlines, accessible button names and help available from keyboard focus.
+- Success messages can disappear briefly; important file errors and export results remain available, including destination and recovery actions.
+
+## Drawing and inspectors
+
+- Common controls appear first; secondary brush, tablet, typography and object options are collapsible.
+- Clear separation between settings for new artwork and edits to selected artwork.
+- Mixed style values and transparency are displayed correctly. Opening a picker does not change the artwork.
+- Individual rectangle-corner edits preserve other radii; hovering a radius identifies its corner on the canvas.
+- Optional selection-deletion preview, clearer trim modes and layer scope, linked-outline diagnostics and source highlighting.
+- Clear Object/Merge drawing state, local groups and protection from merge drawing.
+
+## Animation, Storyboard and audio
+
+- Property Curves separates timing from actual values, with graph navigation, units, tangent handles and focused editing shortcuts.
+- Storyboard panels, scene groups, ripple trimming, notes and audio use clearer controls and shared navigation.
+- Audio solo works alongside mute and editing locks. Playback and export use the same solo/mute policy.
+- Storyboard PDF export offers a panel range and a preview rendered by the actual PDF page layout.
+- Adjustable storyboard-draft opacity affects the viewport only.
+
+## Rigging, lighting and effects
+
+- Explicit skeleton, rest-anchor, weight-painting, animated-pose and pose-test states.
+- Selected bone, parent and pieces are easier to identify; secondary face controls are collapsible.
+- Basic light controls stay prominent; shading, patterns, masks and cast shadows are expandable.
+- Light receivers and keyframe behavior are explained in context.
+- Effects show their processing order and support drag reordering or earlier/later buttons, preserving animated keys and curve channels.
+- Viewport-only light/FX/blur switches are clearly distinguished from output settings.
+
+## Shortcuts, resources and appearance
+
+- 71 configurable actions alongside tool shortcuts, with family, unassigned and conflict filters.
+- Versioned shortcut-profile import/export, reviewed before application and validated atomically.
+- Local grouping, node operations, scene/panel navigation and full-preview restoration are included in command search and preferences.
+- New/reset defaults include Ctrl/Cmd+G, Ctrl/Cmd+Shift+G and F5–F7 exposure/keyframe commands. Existing custom assignments are preserved.
+- Shared recent colors, library search/type filters and background reference analysis with referenced/unreferenced filters.
+- Distinct icons for properties, scenes, clips, trim, PDF, exposure sheet, keyboard, performance, width, Puppet pins and characters.
+- Example thumbnails distinguish preparation, queued work and unavailable previews; examples explain what they demonstrate.
+
+## Compatibility
+
+- Existing native projects remain readable. The new audio-solo field defaults to off in older files.
+- Drawing geometry, fill/stroke separation, width profiles and existing animation models are preserved.
+- FLA and SVG retain their documented compatibility limits; unsupported features are not represented as fully supported.
+- No updates are published automatically by this change.
+
+## Validation
+
+Final build and regression evidence: [UI/UX closure report](UI_UX_EIGHTH_BATCH_2026-12-14/README.md).

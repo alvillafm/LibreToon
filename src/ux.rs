@@ -20,11 +20,35 @@ impl Editor {
     pub(crate) fn storyboard_export_buttons(&mut self, ui: &mut egui::Ui) {
         use crate::design::{Icon, button};
         let enabled = self.storyboard.recording.is_none() && self.studio.export_job.is_none();
+        let count = self
+            .doc
+            .extras
+            .storyboard
+            .as_ref()
+            .map_or(0, |d| d.panels.len());
+        let frames = self.doc.layers[0].frames.len();
+        let tracks = crate::media::audible_tracks(&self.doc.extras.media.tracks).count();
+        let video_hint = format!(
+            "{} · {} fr · {:.2} s · {} FPS · {} {}",
+            tr("Export the animatic with audio"),
+            frames,
+            frames as f32 / self.doc.fps.max(1) as f32,
+            self.doc.fps,
+            tracks,
+            tr("enabled audio tracks")
+        );
+        let pdf_hint = format!(
+            "{} · {} {}",
+            tr("Export all panels, durations and notes as a PDF"),
+            count,
+            tr("panels")
+        );
+
         if button(
             ui,
             Icon::Export,
             "Export Animatic Video",
-            "Export the animatic with audio",
+            &video_hint,
             false,
             enabled,
         )
@@ -34,9 +58,9 @@ impl Editor {
         }
         if button(
             ui,
-            Icon::DocumentSettings,
+            Icon::Pdf,
             "Export Storyboard PDF",
-            "Export all panels, durations and notes as a PDF",
+            &pdf_hint,
             false,
             enabled,
         )
@@ -47,7 +71,16 @@ impl Editor {
     }
     pub(crate) fn storyboard_audio_buttons(&mut self, ui: &mut egui::Ui) {
         use crate::design::{Icon, button};
-        if button(ui, Icon::Audio, "Import", "Import audio clips", false, true).clicked() {
+        if button(
+            ui,
+            Icon::Audio,
+            "Import audio",
+            "Import audio clips at the playhead; uses an empty unlocked track or creates one",
+            false,
+            self.storyboard.recording.is_none(),
+        )
+        .clicked()
+        {
             self.import_media(ui.ctx());
         }
         if button(
@@ -56,7 +89,7 @@ impl Editor {
             "Audio track",
             "Add an empty audio track",
             false,
-            self.doc.extras.media.tracks.len() < 100,
+            self.doc.extras.media.tracks.len() < 100 && self.storyboard.recording.is_none(),
         )
         .clicked()
         {
@@ -123,6 +156,147 @@ impl Editor {
         if self.hub.home {
             return Some("Open a project first");
         }
+        if action == Action::Undo && !self.can_undo() {
+            return Some("Nothing to undo");
+        }
+        if action == Action::Redo && !self.can_redo() {
+            return Some("Nothing to redo");
+        }
+        if matches!(
+            action,
+            Action::Front | Action::Forward | Action::Backward | Action::Back | Action::CreateClip
+        ) && !self.canvas.selected.iter().any(|&(l, m)| {
+            self.doc.layers.get(l).is_some_and(|layer| {
+                !layer.options.locked && layer.frames[self.frame].get(m).is_some()
+            })
+        }) {
+            return Some("Select unlocked artwork first");
+        }
+        if action == Action::CameraKey
+            && crate::depth::camera(&self.doc, self.frame).is_none()
+            && self.feature.selected_camera.is_none()
+        {
+            return Some("Add or select a camera first");
+        }
+        if matches!(
+            action,
+            Action::KeyAdd
+                | Action::BlankKey
+                | Action::ExtendExposure
+                | Action::ShortenExposure
+                | Action::DeleteKey
+        ) && !crate::frame_workflow::editable(&self.doc.layers[self.layer])
+        {
+            return Some("Select an editable drawing layer first");
+        }
+        if matches!(action, Action::GroupSelection | Action::UngroupSelection)
+            && !self.local_group_available(action == Action::UngroupSelection)
+        {
+            return Some("Select whole unlocked objects on one layer first");
+        }
+        if matches!(
+            action,
+            Action::NodeCorner
+                | Action::NodeSmooth
+                | Action::NodeSymmetric
+                | Action::NodeAutomatic
+                | Action::NodeConnect
+                | Action::NodeMerge
+                | Action::NodeOpen
+                | Action::NodeStraight
+                | Action::NodeCurve
+                | Action::SimplifyPath
+                | Action::SeparateFillStroke
+        ) {
+            if self.tool != Tool::Node {
+                return Some("Select the Nodes tool first");
+            }
+            if self.playing
+                || self.doc.layers[self.layer].options.locked
+                || self.node_preview_active()
+            {
+                return Some("Stop playback and finish the active preview on an unlocked layer");
+            }
+            let count = self.canvas.node_selection_count();
+            if matches!(action, Action::NodeConnect | Action::NodeMerge) && count != 2 {
+                return Some("Select two endpoints first");
+            }
+            if action == Action::NodeOpen && count != 1 {
+                return Some("Select one anchor first");
+            }
+            if matches!(action, Action::NodeStraight | Action::NodeCurve) && count < 2 {
+                return Some("Select both segment endpoints first");
+            }
+            if matches!(
+                action,
+                Action::NodeCorner
+                    | Action::NodeSmooth
+                    | Action::NodeSymmetric
+                    | Action::NodeAutomatic
+            ) && count == 0
+            {
+                return Some("Select anchors first");
+            }
+            if matches!(action, Action::SimplifyPath | Action::SeparateFillStroke)
+                && self.canvas.selected.is_empty()
+            {
+                return Some("Select a path first");
+            }
+        }
+        if matches!(action, Action::PreviousScene | Action::NextScene) {
+            if self.storyboard_active() {
+                return Some("Return to animation first");
+            }
+            if self.playing {
+                return Some("Stop playback first");
+            }
+            let i = self.doc.extras.active_scene;
+            if (action == Action::PreviousScene && i == 0)
+                || (action == Action::NextScene && i + 1 >= self.doc.extras.scenes.len())
+            {
+                return Some("No adjacent scene");
+            }
+        }
+        if matches!(action, Action::PreviousPanel | Action::NextPanel) {
+            if !self.storyboard_active() {
+                return Some("Open Storyboard first");
+            }
+            if self.playing || self.storyboard.recording.is_some() {
+                return Some("Stop playback or recording first");
+            }
+            let Some(data) = self.doc.extras.storyboard.as_ref() else {
+                return Some("Open Storyboard first");
+            };
+            let i = data.panel_at(self.frame).map_or(0, |p| p.0);
+            if (action == Action::PreviousPanel && i == 0)
+                || (action == Action::NextPanel && i + 1 >= data.panels.len())
+            {
+                return Some("No adjacent storyboard panel");
+            }
+        }
+        if self.storyboard.recording.is_some()
+            && matches!(
+                action,
+                Action::ExportVideo
+                    | Action::ExportAnimatic
+                    | Action::ExportStoryboardPdf
+                    | Action::AddStoryboardPanel
+                    | Action::CloneStoryboardPanel
+                    | Action::AddStoryboardAudio
+                    | Action::PlayAnimatic
+            )
+        {
+            return Some("Stop recording before changing animatic structure or exporting");
+        }
+        if action == Action::RecordStoryboardVoice
+            && self
+                .storyboard
+                .recording
+                .as_ref()
+                .is_some_and(|r| r.stopping)
+        {
+            return Some("Finishing recording");
+        }
         if matches!(
             action,
             Action::ExportVideo | Action::ExportAnimatic | Action::ExportStoryboardPdf
@@ -139,6 +313,8 @@ impl Editor {
                 | Action::CloneStoryboardPanel
                 | Action::AddStoryboardAudio
                 | Action::RecordStoryboardVoice
+                | Action::StoryboardNotes
+                | Action::FitAnimatic
         ) && !self.storyboard_active()
         {
             return Some("Open Storyboard first");
@@ -163,14 +339,30 @@ impl Editor {
             .data(|d| d.get_temp::<egui::Id>(egui::Id::unique("workspace-scope")))
             .unwrap_or(egui::Id::NULL);
         ctx.data_mut(|data| {
-            for name in [
-                "properties",
-                "timeline",
-                "character-view-timeline",
-                "storyboard-timeline-v2",
-                "layer-objects",
-            ] {
-                data.remove::<egui::containers::panel::PanelState>(scope.with(name));
+            let mut scopes = data
+                .get_temp::<Vec<egui::Id>>(egui::Id::unique("workspace-scopes"))
+                .unwrap_or_default();
+            if !scopes.contains(&scope) {
+                scopes.push(scope);
+            }
+            for scope in scopes {
+                for name in [
+                    "properties",
+                    "timeline",
+                    "character-view-timeline",
+                    "storyboard-timeline-v2",
+                    "layer-objects",
+                    "properties-storyboard",
+                    "properties-rigging",
+                    "timeline-rigging",
+                    "layer-objects-storyboard",
+                    "layer-objects-rigging",
+                ] {
+                    data.remove::<egui::containers::panel::PanelState>(scope.with(name));
+                }
+            }
+            for mode in 0..3usize {
+                data.remove::<bool>(egui::Id::unique("active-workspace-layout").with(mode));
             }
         });
         ctx.memory_mut(|m| m.reset_areas());
@@ -203,7 +395,14 @@ impl Editor {
         } else {
             format!("{} · {}", tr("Tool settings"), tr(self.tool.name()))
         };
-        ui.label(egui::RichText::new(text).strong());
+        ui.horizontal_wrapped(|ui| {
+            let (r, _) = ui.allocate_exact_size(egui::Vec2::splat(18.), egui::Sense::hover());
+            crate::design::draw(ui.painter(), r, self.tool.icon(), crate::themes::accent());
+            ui.label(egui::RichText::new(text).strong());
+        });
+        if self.creation_style_scope() {
+            ui.small(tr("Paint style controls affect new artwork. Use Apply style to selection for existing artwork."));
+        }
         if self.tool == Tool::Object {
             ui.small(tr("Select whole objects. Use Selection for fragments."));
         } else if self.tool == Tool::Select {
@@ -674,6 +873,16 @@ mod tests {
             (Icon::WeightPaint, Icon::AutoWeights),
             (Icon::Mirror, Icon::Symmetry),
             (Icon::Brush, Icon::Eyedropper),
+            (Icon::Settings, Icon::PropertiesPanel),
+            (Icon::Keyboard, Icon::Node),
+            (Icon::Performance, Icon::Zoom),
+            (Icon::PropertiesPanel, Icon::HidePanel),
+            (Icon::Film, Icon::Scenes),
+            (Icon::Film, Icon::AnimationClips),
+            (Icon::Cut, Icon::VectorTrim),
+            (Icon::DocumentSettings, Icon::Pdf),
+            (Icon::Layers, Icon::ExposureSheet),
+            (Icon::Width, Icon::Puppet),
         ] {
             assert_ne!(draw(a), draw(b));
         }

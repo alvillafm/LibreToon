@@ -1,6 +1,7 @@
 #[cfg(test)]
 use crate::Document;
 use crate::Editor;
+use crate::canvas::Tool;
 use crate::design::{Icon, button, draw};
 #[cfg(test)]
 use eframe::egui::Pos2;
@@ -277,9 +278,54 @@ impl Editor {
     }
 
     pub fn workspace(&mut self, ui: &mut egui::Ui) {
+        let mode = if self.storyboard_active() {
+            1usize
+        } else if self.in_character_symbol() || matches!(self.tool, Tool::Bones | Tool::Puppet) {
+            2
+        } else {
+            0
+        };
+        let id = egui::Id::unique("active-workspace-layout");
+        let previous = ui.ctx().data(|d| d.get_temp::<usize>(id));
+        if previous.is_some_and(|p| p != mode) {
+            let old = previous.unwrap();
+            ui.ctx()
+                .data_mut(|d| d.insert_temp(id.with(old), self.studio.prefs.sidebar_hidden));
+            self.studio.prefs.sidebar_hidden = ui
+                .ctx()
+                .data(|d| d.get_temp::<bool>(id.with(mode)))
+                .unwrap_or(false);
+        }
+        ui.ctx().data_mut(|d| d.insert_temp(id, mode));
+        self.workspace_contents(ui);
+    }
+    pub(crate) fn workspace_panel_name(&self, name: &'static str) -> &'static str {
+        let storyboard = self.storyboard_active();
+        let rig = self.in_character_symbol() || matches!(self.tool, Tool::Bones | Tool::Puppet);
+        match (name, storyboard, rig) {
+            ("properties", true, _) => "properties-storyboard",
+            ("properties", false, true) => "properties-rigging",
+            ("timeline", _, true) => "timeline-rigging",
+            ("layer-objects", true, _) => "layer-objects-storyboard",
+            ("layer-objects", false, true) => "layer-objects-rigging",
+            _ => name,
+        }
+    }
+    fn workspace_contents(&mut self, ui: &mut egui::Ui) {
         self.animation.thumbnail_cache.begin_frame();
         let ctx = ui.ctx().clone();
         ctx.data_mut(|d| d.insert_temp(egui::Id::unique("workspace-scope"), ui.scope_id()));
+        ctx.data_mut(|d| {
+            let key = egui::Id::unique("workspace-scopes");
+            let mut scopes = d.get_temp::<Vec<egui::Id>>(key).unwrap_or_default();
+            if !scopes.contains(&ui.scope_id()) {
+                scopes.push(ui.scope_id());
+            }
+            if scopes.len() > 3 {
+                scopes.remove(0);
+            }
+            d.insert_temp(key, scopes);
+        });
         egui::Panel::top("application")
             .exact_size(42.)
             .show(ui, |ui| {
@@ -727,7 +773,7 @@ impl Editor {
                         )
                         .clicked()
                         {
-                            self.studio.notice = self.studio.last_status.clone();
+                            self.show_application_message(self.studio.last_status.clone(), false);
                             ui.close();
                         }
                         if button(
@@ -745,6 +791,38 @@ impl Editor {
                         }
                     });
                     top_menu(ui, "Herramientas", |ui| {
+                        ui.menu_button(crate::i18n::tr("Drawing commands"), |ui| {
+                            self.drawing_command_menu(ui)
+                        });
+                        ui.menu_button(crate::i18n::tr("Scene and panel navigation"), |ui| {
+                            for action in [
+                                crate::shortcuts::Action::PreviousScene,
+                                crate::shortcuts::Action::NextScene,
+                                crate::shortcuts::Action::PreviousPanel,
+                                crate::shortcuts::Action::NextPanel,
+                                crate::shortcuts::Action::RestorePreview,
+                            ] {
+                                let reason = self.action_unavailable(action);
+                                let tip = reason
+                                    .map(crate::i18n::tr)
+                                    .map(str::to_owned)
+                                    .unwrap_or_else(|| self.action_tip(action));
+                                if button(
+                                    ui,
+                                    action.icon(),
+                                    action.name(),
+                                    &tip,
+                                    false,
+                                    reason.is_none(),
+                                )
+                                .clicked()
+                                {
+                                    self.perform_action(action, ui.ctx());
+                                    ui.close();
+                                }
+                            }
+                        });
+                        ui.separator();
                         if button(
                             ui,
                             Icon::Tween,
@@ -811,8 +889,9 @@ impl Editor {
                         }
                         crate::design::category(ui, "VERSIÓN ACTUAL:");
                         ui.label(format!(
-                            "{} · Storyboard Edition",
-                            env!("CARGO_PKG_VERSION")
+                            "{} · {}",
+                            env!("CARGO_PKG_VERSION"),
+                            crate::EDITION
                         ));
                     });
                     ui.add_space(12.);
@@ -895,73 +974,76 @@ impl Editor {
             self.symbol_conversion_ui(&ctx);
             return;
         }
+        let compact_rail = self.studio.prefs.compact_tool_rail || ui.available_height() < 750.;
         egui::Panel::left("tools")
-            .exact_size(76.)
+            .exact_size(if compact_rail { 76. } else { 84. })
             .resizable(false)
             .show(ui, |ui| {
-                let tool_height = ((ui.available_height() - 300.) / 16.).clamp(18., 24.);
-                egui::ScrollArea::vertical().show(ui, |ui| {
-                    ui.spacing_mut().item_spacing.y = 1.;
-                    ui.spacing_mut().interact_size.y = tool_height;
-                    use crate::canvas::Tool::*;
-                    for (label, rows) in [
-                        (
-                            "SELECCIÓN",
-                            vec![(Select, Object), (Lasso, PolygonSelect), (Wand, Wand)],
-                        ),
-                        ("EDICIÓN", vec![(Transform, Mirror)]),
-                        ("PINTURA", vec![(Brush, Eraser), (Bucket, Eyedropper)]),
-                        ("VECTORIAL", vec![(Pen, Node), (Width, Trim)]),
-                        ("FORMAS", vec![(Line, Rectangle), (Ellipse, Polygon)]),
-                        ("TEXTO", vec![(Text, Text)]),
-                        (
-                            "LIENZO",
-                            vec![
-                                (Pan, Zoom),
-                                (Ruler, Symmetry),
-                                (Perspective, Camera),
-                                (Mannequin, Mannequin),
-                            ],
-                        ),
-                        ("RIGGING", vec![(Bones, Puppet)]),
-                    ] {
-                        ui.add_space(3.);
-                        ui.label(
-                            egui::RichText::new(crate::i18n::tr(label))
-                                .size(8.)
-                                .color(crate::themes::muted()),
-                        );
-                        ui.separator();
-                        for (left, right) in rows {
-                            ui.horizontal(|ui| {
-                                ui.spacing_mut().item_spacing.x = 3.;
-                                for (index, tool) in [left, right].into_iter().enumerate() {
-                                    if index == 1 && left == right {
-                                        continue;
+                let tool_height = if compact_rail { 24. } else { 28. };
+                egui::ScrollArea::vertical()
+                    .max_height((ui.available_height() - 94.).max(40.))
+                    .show(ui, |ui| {
+                        ui.spacing_mut().item_spacing.y = 1.;
+                        ui.spacing_mut().interact_size.y = tool_height;
+                        use crate::canvas::Tool::*;
+                        for (label, rows) in [
+                            (
+                                "SELECCIÓN",
+                                vec![(Select, Object), (Lasso, PolygonSelect), (Wand, Wand)],
+                            ),
+                            ("EDICIÓN", vec![(Transform, Mirror)]),
+                            ("PINTURA", vec![(Brush, Eraser), (Bucket, Eyedropper)]),
+                            ("VECTORIAL", vec![(Pen, Node), (Width, Trim)]),
+                            ("FORMAS", vec![(Line, Rectangle), (Ellipse, Polygon)]),
+                            ("TEXTO", vec![(Text, Text)]),
+                            (
+                                "LIENZO",
+                                vec![
+                                    (Pan, Zoom),
+                                    (Ruler, Symmetry),
+                                    (Perspective, Camera),
+                                    (Mannequin, Mannequin),
+                                ],
+                            ),
+                            ("RIGGING", vec![(Bones, Puppet)]),
+                        ] {
+                            ui.add_space(3.);
+                            ui.label(
+                                egui::RichText::new(crate::i18n::tr(label))
+                                    .size(10.)
+                                    .color(crate::themes::muted()),
+                            );
+                            ui.separator();
+                            for (left, right) in rows {
+                                ui.horizontal(|ui| {
+                                    ui.spacing_mut().item_spacing.x = 3.;
+                                    for (index, tool) in [left, right].into_iter().enumerate() {
+                                        if index == 1 && left == right {
+                                            continue;
+                                        }
+                                        self.tool_button(ui, tool);
                                     }
-                                    self.tool_button(ui, tool);
-                                }
-                            });
+                                });
+                            }
                         }
-                    }
-                    ui.add_space(7.);
-                    ui.label(
-                        egui::RichText::new(crate::i18n::tr("COLOR"))
-                            .size(8.)
-                            .color(crate::themes::muted()),
-                    );
-                    ui.separator();
-                    self.color_swatches(ui);
-                });
+                    });
+                ui.add_space(6.);
+                ui.label(
+                    egui::RichText::new(crate::i18n::tr("COLOR"))
+                        .size(10.)
+                        .color(crate::themes::muted()),
+                );
+                ui.separator();
+                self.color_swatches(ui);
             });
         if self.studio.layer_objects_open {
-            egui::Panel::left("layer-objects")
+            egui::Panel::left(self.workspace_panel_name("layer-objects"))
                 .default_size(200.)
                 .min_size(140.)
                 .show(ui, |ui| self.layer_objects_ui(ui));
         }
         if !self.studio.prefs.sidebar_hidden {
-            egui::Panel::right("properties")
+            egui::Panel::right(self.workspace_panel_name("properties"))
                 .default_size(crate::ux::sidebar_width(ui.available_width()))
                 .min_size(245.)
                 .max_size((ui.available_width() * 0.42).clamp(245., 650.))
@@ -969,16 +1051,21 @@ impl Editor {
                 .show(ui, |ui| {
                     let compact_tabs = ui.available_width() < 440.;
                     ui.horizontal(|ui| {
-                        if ui
-                            .small_button("›")
-                            .on_hover_text(self.action_tip(crate::shortcuts::Action::ToggleSidebar))
-                            .clicked()
+                        if button(
+                            ui,
+                            Icon::HidePanel,
+                            "",
+                            &self.action_tip(crate::shortcuts::Action::ToggleSidebar),
+                            false,
+                            true,
+                        )
+                        .clicked()
                         {
                             self.studio.prefs.sidebar_hidden = true;
                         }
                         if button(
                             ui,
-                            Icon::Settings,
+                            Icon::PropertiesPanel,
                             if compact_tabs { "" } else { "Propiedades" },
                             "Propiedades",
                             !self.feature.library && !self.clips.open && !self.studio.palette.open,
@@ -1006,7 +1093,7 @@ impl Editor {
                         }
                         if button(
                             ui,
-                            Icon::Film,
+                            Icon::AnimationClips,
                             if compact_tabs { "" } else { "Animation" },
                             "Animation Manager",
                             self.clips.open && !self.studio.palette.open,
@@ -1066,6 +1153,11 @@ impl Editor {
                             .unwrap_or("Sin título.ltoon".into()),
                     );
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if (self.post.hidden || self.post.hide_lights || self.post.solo_light || self.depth.hide_blur)
+                            && button(ui, Icon::EyeOff, "", "Simplified viewport · click to restore full preview. Export unchanged.", true, true).clicked() {
+                            self.restore_compositing_preview();
+                            ui.ctx().request_repaint();
+                        }
                         if button(
                             ui,
                             Icon::Stage,
@@ -1088,7 +1180,7 @@ impl Editor {
                                 ui,
                                 Icon::Bulb,
                                 "",
-                                "Show / Hide Lights",
+                                "Lights in viewport only · export unchanged",
                                 !self.post.hide_lights,
                                 true,
                             )
@@ -1102,7 +1194,7 @@ impl Editor {
                                 ui,
                                 Icon::Fx,
                                 "",
-                                "Show / Hide Post-Processing",
+                                "Effects in viewport only · export unchanged",
                                 !self.post.hidden,
                                 true,
                             )
@@ -1118,7 +1210,7 @@ impl Editor {
                                 ui,
                                 Icon::Blur,
                                 "",
-                                "Show / Hide Camera Blur",
+                                "Camera blur in viewport only · export unchanged",
                                 !self.depth.hide_blur,
                                 true,
                             )
@@ -1304,6 +1396,7 @@ impl Editor {
         self.scenes_ui(&ctx);
         self.frame_picker_ui(&ctx);
         self.export_ui(&ctx);
+        self.storyboard_pdf_ui(&ctx);
         self.notice_ui(&ctx);
         self.symbol_conversion_ui(&ctx);
         self.svg_import_ui(&ctx);

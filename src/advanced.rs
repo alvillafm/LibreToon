@@ -769,8 +769,9 @@ impl Editor {
         }
         if self.tool == Tool::Camera {
             self.camera_properties(ui);
-            return;
         }
+    }
+    pub(crate) fn stroke_appearance_ui(&mut self, ui: &mut egui::Ui) {
         let fill = self
             .canvas
             .selected

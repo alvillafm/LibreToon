@@ -507,7 +507,8 @@ impl Editor {
             .into_owned();
         egui::ComboBox::from_id_salt("text-font")
             .selected_text(name)
-            .width(230.)
+            .width(ui.available_width().min(230.))
+            .truncate()
             .show_ui(ui, |ui| {
                 for (name, p) in &self.drawing.text.fonts {
                     ui.selectable_value(&mut spec.font, p.to_string_lossy().into_owned(), name);
@@ -524,39 +525,42 @@ impl Editor {
                 spec.font = p.to_string_lossy().into_owned();
             }
         }
-        egui::Grid::new("text-metrics")
-            .num_columns(2)
-            .show(ui, |ui| {
-                ui.label(crate::i18n::tr("Tamaño"));
-                ui.add(
-                    egui::DragValue::new(&mut spec.size)
-                        .range(1. ..=2048.)
-                        .suffix(crate::i18n::tr(" px")),
-                );
-                ui.end_row();
-                ui.label(crate::i18n::tr("Interlineado"));
-                ui.add(
-                    egui::DragValue::new(&mut spec.line_height)
-                        .range(0.1..=10.)
-                        .speed(0.05)
-                        .suffix(crate::i18n::tr(" ×")),
-                );
-                ui.end_row();
-                ui.label(crate::i18n::tr("Caracteres"));
-                ui.add(
-                    egui::DragValue::new(&mut spec.letter_spacing)
-                        .range(-100. ..=500.)
-                        .suffix(crate::i18n::tr(" px")),
-                );
-                ui.end_row();
-                ui.label(crate::i18n::tr("Palabras"));
-                ui.add(
-                    egui::DragValue::new(&mut spec.word_spacing)
-                        .range(-100. ..=500.)
-                        .suffix(crate::i18n::tr(" px")),
-                );
-                ui.end_row();
-            });
+        ui.horizontal(|ui| {
+            ui.label(crate::i18n::tr("Tamaño"));
+            ui.add(
+                egui::DragValue::new(&mut spec.size)
+                    .range(1. ..=2048.)
+                    .suffix(" px"),
+            );
+        });
+        ui.collapsing(crate::i18n::tr("Text spacing"), |ui| {
+            egui::Grid::new("text-metrics")
+                .num_columns(2)
+                .show(ui, |ui| {
+                    ui.label(crate::i18n::tr("Interlineado"));
+                    ui.add(
+                        egui::DragValue::new(&mut spec.line_height)
+                            .range(0.1..=10.)
+                            .speed(0.05)
+                            .suffix(crate::i18n::tr(" ×")),
+                    );
+                    ui.end_row();
+                    ui.label(crate::i18n::tr("Caracteres"));
+                    ui.add(
+                        egui::DragValue::new(&mut spec.letter_spacing)
+                            .range(-100. ..=500.)
+                            .suffix(crate::i18n::tr(" px")),
+                    );
+                    ui.end_row();
+                    ui.label(crate::i18n::tr("Palabras"));
+                    ui.add(
+                        egui::DragValue::new(&mut spec.word_spacing)
+                            .range(-100. ..=500.)
+                            .suffix(crate::i18n::tr(" px")),
+                    );
+                    ui.end_row();
+                });
+        });
         ui.horizontal(|ui| {
             for (i, label) in ["Izquierda", "Centro", "Derecha"].into_iter().enumerate() {
                 ui.selectable_value(&mut spec.align, i, crate::i18n::tr(label));

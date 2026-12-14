@@ -588,7 +588,10 @@ impl Editor {
                         } else {
                             tr("Proyecto guardado")
                         };
-                        self.status = format!("{message} {}", path.display());
+                        self.show_application_message(
+                            format!("{message} {}", path.display()),
+                            true,
+                        );
                         if !job.interchange {
                             self.complete_project_save(
                                 &job.recovery,
@@ -612,7 +615,7 @@ impl Editor {
                     }
                     Err(SaveError::Failed(error)) => {
                         self.project_save.update_save = None;
-                        self.status = error.clone();
+                        self.show_application_message(error.clone(), false);
                         let mut details = format!(
                             "{error}
 

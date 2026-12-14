@@ -579,7 +579,7 @@ impl Editor {
         }
         selected
     }
-    fn selected_nodes(&self) -> Vec<Id> {
+    pub(crate) fn selected_nodes(&self) -> Vec<Id> {
         let mut counts = BTreeMap::new();
         self.canvas
             .node_ids()
@@ -686,7 +686,7 @@ impl Editor {
         self.recover();
         true
     }
-    fn node_segment(&mut self, straight: bool) {
+    pub(crate) fn node_segment(&mut self, straight: bool) {
         self.change_nodes(|mark, indices| {
             let count = mark.nodes.len();
             for n in 0..count {
@@ -817,7 +817,7 @@ impl Editor {
         self.canvas.set_node_ids(ids);
         self.recover();
     }
-    fn join_nodes(&mut self, merge: bool) {
+    pub(crate) fn join_nodes(&mut self, merge: bool) {
         let nodes = self.selected_nodes();
         if nodes.len() != 2 {
             return;
@@ -851,7 +851,7 @@ impl Editor {
         self.canvas.set_node_ids(Vec::new());
         self.recover();
     }
-    fn split_node(&mut self) {
+    pub(crate) fn split_node(&mut self) {
         let Some(&(l, m, n)) = self
             .selected_nodes()
             .first()
@@ -1005,6 +1005,34 @@ impl Editor {
             "{count} selected nodes",
             &[("count", count.to_string())],
         ));
+        let mut open = 0;
+        let mut closed = 0;
+        for &(l, m) in &self.canvas.selected {
+            if let Some(mark) = self
+                .doc
+                .layers
+                .get(l)
+                .and_then(|l| l.frames.get(self.frame))
+                .and_then(|f| f.get(m))
+            {
+                if !crate::inspector_ux::editable_paint(mark) {
+                    continue;
+                }
+                if mark.closed || mark.rectangle {
+                    closed += 1;
+                } else {
+                    open += 1;
+                }
+            }
+        }
+        ui.small(format!(
+            "{}: {} {} · {} {}",
+            crate::i18n::tr("Paths"),
+            open,
+            crate::i18n::tr("open"),
+            closed,
+            crate::i18n::tr("closed")
+        ));
         let mode = self.selected_node_mode(&ids);
         if count > 1 && mode.is_none() {
             ui.small(crate::i18n::tr("Mixed node types"));
@@ -1016,21 +1044,56 @@ impl Editor {
                 (Mode::Symmetric, Icon::NodeSymmetric),
                 (Mode::Automatic, Icon::NodeAuto),
             ] {
-                if button(
+                let response = button(
                     ui,
                     icon,
                     kind.label(),
-                    kind.label(),
+                    &self.action_tip(match kind {
+                        Mode::Corner => crate::shortcuts::Action::NodeCorner,
+                        Mode::Smooth => crate::shortcuts::Action::NodeSmooth,
+                        Mode::Symmetric => crate::shortcuts::Action::NodeSymmetric,
+                        _ => crate::shortcuts::Action::NodeAutomatic,
+                    }),
                     mode == Some(kind),
                     count > 0,
-                )
-                .clicked()
-                {
+                );
+                response.clone().on_hover_ui(|ui| {
+                    ui.label(crate::i18n::tr(match kind {
+                        Mode::Corner => "Corner: handles move independently.",
+                        Mode::Smooth => {
+                            "Smooth: handles stay on one line, with independent lengths."
+                        }
+                        Mode::Symmetric => "Symmetric: opposite handles keep equal lengths.",
+                        _ => "Automatic: neighboring anchors determine smooth handles.",
+                    }));
+                    let (r, _) = ui.allocate_exact_size(Vec2::new(110., 48.), egui::Sense::hover());
+                    let center = r.center();
+                    let (a, b) = if kind == Mode::Corner {
+                        (Vec2::new(-30., -12.), Vec2::new(25., -15.))
+                    } else if kind == Mode::Smooth {
+                        (Vec2::new(-35., -12.), Vec2::new(20., 7.))
+                    } else {
+                        (Vec2::new(-30., -10.), Vec2::new(30., 10.))
+                    };
+                    let pen = ui.painter();
+                    let color = crate::themes::accent();
+                    if kind != Mode::Corner {
+                        pen.line_segment([center + a, center + b], egui::Stroke::new(1., color));
+                    }
+                    if kind == Mode::Corner {
+                        pen.line_segment([center, center + a], egui::Stroke::new(1., color));
+                        pen.line_segment([center, center + b], egui::Stroke::new(1., color));
+                    }
+                    pen.circle_filled(center, 4., color);
+                    pen.circle_stroke(center + a, 3., egui::Stroke::new(1., color));
+                    pen.circle_stroke(center + b, 3., egui::Stroke::new(1., color));
+                });
+                if response.clicked() {
                     self.node_mode(kind);
                 }
             }
         });
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             if button(
                 ui,
                 Icon::Node,
@@ -1050,7 +1113,11 @@ impl Editor {
                 ui,
                 Icon::Line,
                 "Straight segment",
-                "Select both endpoints of a segment",
+                &format!(
+                    "{} · {}",
+                    crate::i18n::tr("Select both endpoints of a segment"),
+                    self.action_hint(crate::shortcuts::Action::NodeStraight)
+                ),
                 false,
                 count >= 2,
             )
@@ -1062,7 +1129,11 @@ impl Editor {
                 ui,
                 Icon::NodeSmooth,
                 "Curve segment",
-                "Select both endpoints of a segment",
+                &format!(
+                    "{} · {}",
+                    crate::i18n::tr("Select both endpoints of a segment"),
+                    self.action_hint(crate::shortcuts::Action::NodeCurve)
+                ),
                 false,
                 count >= 2,
             )
@@ -1077,7 +1148,11 @@ impl Editor {
                 ui,
                 Icon::JoinNodes,
                 "Connect",
-                "Connect two selected endpoints",
+                &format!(
+                    "{} · {}",
+                    crate::i18n::tr("Connect two selected endpoints"),
+                    self.action_hint(crate::shortcuts::Action::NodeConnect)
+                ),
                 false,
                 count == 2,
             )
@@ -1089,7 +1164,11 @@ impl Editor {
                 ui,
                 Icon::JoinNodes,
                 "Merge",
-                "Merge selected endpoints at their midpoint",
+                &format!(
+                    "{} · {}",
+                    crate::i18n::tr("Merge selected endpoints at their midpoint"),
+                    self.action_hint(crate::shortcuts::Action::NodeMerge)
+                ),
                 false,
                 count == 2,
             )
@@ -1101,7 +1180,13 @@ impl Editor {
                 ui,
                 Icon::SplitNodes,
                 "Break / Open",
-                "Break at one node; open closed paths without removing their fill",
+                &format!(
+                    "{} · {}",
+                    crate::i18n::tr(
+                        "Break at one node; open closed paths without removing their fill"
+                    ),
+                    self.action_hint(crate::shortcuts::Action::NodeOpen)
+                ),
                 false,
                 count == 1,
             )
@@ -1136,7 +1221,11 @@ impl Editor {
                 ui,
                 Icon::Layers,
                 "Separate fill / stroke",
-                "Make fill and outline independently editable",
+                &format!(
+                    "{} · {}",
+                    crate::i18n::tr("Make fill and outline independently editable"),
+                    self.action_hint(crate::shortcuts::Action::SeparateFillStroke)
+                ),
                 false,
                 true,
             )
@@ -1599,7 +1688,7 @@ fn simplified(
     }
 }
 impl Editor {
-    fn begin_simplify(&mut self) {
+    pub(crate) fn begin_simplify(&mut self) {
         if self
             .nodes
             .simplify
