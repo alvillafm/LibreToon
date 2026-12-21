@@ -86,6 +86,7 @@ mod raster;
 mod recovery;
 mod rectangle;
 mod reftool;
+mod release;
 mod render_profile;
 mod rig;
 #[cfg(test)]
@@ -111,6 +112,10 @@ mod studio_v2_tests;
 mod svg_import;
 mod svg_use;
 mod tablet;
+#[cfg(target_os = "linux")]
+mod tablet_wayland;
+#[cfg(any(target_os = "linux", test))]
+mod tablet_wayland_events;
 mod themes;
 mod tools_editor;
 mod tween_edit;
@@ -317,6 +322,8 @@ impl Editor {
             nodes: Default::default(),
         };
         editor.initialize_documents(had_recovered);
+        #[cfg(target_os = "linux")]
+        editor.drawing.pen.connect_wayland(cc);
         i18n::set_locale(editor.studio.prefs.locale());
         themes::ensure(&cc.egui_ctx, editor.studio.prefs.theme);
         i18n::ensure_fonts(&cc.egui_ctx, editor.studio.prefs.locale());
@@ -454,6 +461,14 @@ fn write_recovery_document(
     result
 }
 impl eframe::App for Editor {
+    #[cfg(target_os = "linux")]
+    fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
+        self.drawing.pen.wayland_input(ctx, raw);
+    }
+    #[cfg(target_os = "linux")]
+    fn on_exit(&mut self) {
+        self.drawing.pen.stop_wayland();
+    }
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.poll_open(&ctx);
@@ -566,11 +581,7 @@ impl eframe::App for Editor {
                             false,
                             false,
                         );
-                        ui.heading(format!(
-                            "LibreToon {} · {}",
-                            env!("CARGO_PKG_VERSION"),
-                            crate::EDITION
-                        ));
+                        ui.heading(crate::application_title());
                     });
                     ui.separator();
                     crate::design::category(ui, "Testers:");
@@ -593,10 +604,7 @@ impl eframe::App for Editor {
         }
     }
 }
-pub(crate) const EDITION: &str = "UI Edition";
-pub(crate) fn application_title() -> String {
-    format!("LibreToon {} · {}", env!("CARGO_PKG_VERSION"), EDITION)
-}
+pub(crate) use release::{EDITION, application_title};
 fn main() -> eframe::Result {
     if let Some(result) = update_install::helper_entry() {
         return result;

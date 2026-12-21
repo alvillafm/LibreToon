@@ -276,6 +276,8 @@ pub struct LayerOptions {
     pub clip: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mask_id: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) mask_folder: Option<u64>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub(crate) mask_inverted: bool,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
@@ -313,6 +315,7 @@ impl Default for LayerOptions {
             opacity: 1.,
             clip: false,
             mask_id: None,
+            mask_folder: None,
             mask_inverted: false,
             mask_disabled: false,
             masked_by: None,
@@ -809,6 +812,7 @@ fn resolve_internal(
     let mut pose_cache = std::collections::HashMap::new();
     let mut previous_folder = crate::rig::IDENTITY;
     let mut explicit_masks = std::collections::HashMap::new();
+    let mask_routes = crate::shape_mask::routing(doc);
     let mut output = vec![];
     let mut below = vec![];
     for (l, layer) in doc.layers.iter().enumerate() {
@@ -834,7 +838,12 @@ fn resolve_internal(
             .entry(rig_frame)
             .or_insert_with(|| character_poses(rig_frame));
         let mut current = vec![];
-        let mask = if let Some(id) = layer.options.masked_by {
+        let mut masks = Vec::new();
+        for &id in &mask_routes[l] {
+            let source_inverted = doc
+                .layers
+                .iter()
+                .any(|source| source.options.mask_id == Some(id) && source.options.mask_inverted);
             let source = explicit_masks.entry(id).or_insert_with(|| {
                 let source = doc
                     .layers
@@ -861,7 +870,7 @@ fn resolve_internal(
                 }
                 Some((marks, crate::folder_groups::layer_matrix(doc, source)))
             });
-            source.as_ref().map(|(marks, matrix)| {
+            if let Some((marks, matrix)) = source.as_ref() {
                 let relative = crate::rig::multiply(
                     crate::folder_groups::inverse(folder).unwrap_or(crate::rig::IDENTITY),
                     *matrix,
@@ -870,9 +879,10 @@ fn resolve_internal(
                     .iter()
                     .map(|mark| crate::folder_groups::mark(mark, relative))
                     .collect();
-                ink(&converted)
-            })
-        } else if layer.options.clip {
+                masks.push((ink(&converted), source_inverted));
+            }
+        }
+        if layer.options.clip && layer.options.masked_by.is_none() {
             let relative = crate::rig::multiply(
                 crate::folder_groups::inverse(folder).unwrap_or(crate::rig::IDENTITY),
                 previous_folder,
@@ -881,15 +891,8 @@ fn resolve_internal(
                 .iter()
                 .map(|m| crate::folder_groups::mark(m, relative))
                 .collect();
-            Some(ink(&converted))
-        } else {
-            None
-        };
-        let inverted = layer.options.masked_by.is_some_and(|id| {
-            doc.layers
-                .iter()
-                .any(|source| source.options.mask_id == Some(id) && source.options.mask_inverted)
-        });
+            masks.insert(0, (ink(&converted), false));
+        }
         let first_output = output.len();
         let marks = crate::animation::marks(layer, frame.min(layer.frames.len() - 1));
         let mut arranged = Vec::new();
@@ -925,10 +928,16 @@ fn resolve_internal(
                     .wrapping_add(((l as u64 + 1) << 32) | (m as u64 + 1)),
             );
             for original in expanded {
-                let parts = mask.as_ref().map_or_else(
-                    || vec![original.clone()],
-                    |mask| crate::shape_mask::clip(&original, mask, inverted),
-                );
+                let mut parts = vec![original];
+                for (area, inverted) in &masks {
+                    parts = parts
+                        .iter()
+                        .flat_map(|part| crate::shape_mask::clip(part, area, *inverted))
+                        .collect();
+                    if parts.is_empty() {
+                        break;
+                    }
+                }
                 for mut part in parts {
                     let alpha = layer.options.opacity.clamp(0., 1.);
                     part.color[3] = (part.color[3] as f32 * alpha).round() as u8;

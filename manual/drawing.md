@@ -72,6 +72,15 @@ Resize/move the initial mask with Transform, use **Edit mask nodes** for its Bé
 
 The mask has ordinary drawing exposures and keyframes. Add a key on its row, move or reshape the mask there, and use Motion Tween or Shape Tween between compatible keys. You can move keys, resize exposures and reorder the row through the normal timeline workflow. These changes preserve the original artwork. **Remove mask** releases its targets; undo restores the relationship. Native projects retain the shapes, keys, mode and enabled state. Export uses the same geometric clipping as the scene.
 
+The **Shape mask** properties also choose its targets:
+
+- **Chosen layers:** check each artwork layer to share this mask with several layers. They need not be adjacent or immediately below the source. Uncheck a layer to release it. Each layer has one directly assigned shape mask; an existing different assignment is identified and cannot be overwritten accidentally.
+- **Group · [name]:** affect every artwork layer in that timeline folder and its subfolders. Layers added or moved into it inherit the mask; moving them out removes that inherited effect. The source mask row is not clipped by itself. Lights, adjustment layers and other special tracks are excluded.
+
+The **Affected layers** count and mask indicators in the timeline show the current scope. Group masks combine with direct masks and masks inherited from other parent groups. Reveal/Hide, disabling and animated mask drawings apply to the whole scope. To retain those combinations, switching to Chosen layers is disabled when it would discard another layer's mask. Otherwise switching back keeps the current group members as explicit targets.
+
+The source row keeps its own folder transform and timeline. Put it in the target group if it should follow that group's transform, or keep it outside for an independent masking window. Deleting/ungrouping the target folder removes that group membership; the source remains editable and its scope can be reassigned. Native projects save the group link; FLA/XFL uses the existing baked geometric projection rather than promising editable group-mask parity.
+
 ## Oval primitives, half circles and rings
 
 Choose **Ellipse** and open **Oval primitive** in Properties. **Start angle** and **End angle** define a clockwise sector; angles crossing 360° wrap around. Equal start/end angles mean a full oval. **Inner radius** is a percentage of the outer oval: zero gives a solid sector, a positive value gives a ring or ring segment. Presets create a full oval, half circle or ring.

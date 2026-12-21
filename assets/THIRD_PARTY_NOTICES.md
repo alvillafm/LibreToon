@@ -48,3 +48,35 @@ FFmpeg. Historical source/reproduction gates remain available for any future exp
 redistribution of those owned binaries; they are no longer a dependency of app packaging.
 The optional client download is supplied directly by the named upstream provider and
 is not a declaration that historical source-access limitations have been resolved.
+
+## rstar security backport for 1.2.0
+
+LibreToon uses rstar 0.12.2+libretoon.1, a local derivative of georust/rstar commit c8c5bf9e41468281d030869d409e3f67f1aaf5b7. Its src/ files are unchanged; the manifest updates heapless to 0.9.4. The upstream MIT license is reproduced below. Source and the alternative Apache-2.0 license are retained under vendor/rstar. Other dependency inventory entries above are historical; Cargo.lock is authoritative for current versions.
+
+```text
+Copyright (c) 2018 The rstar project developers
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+```

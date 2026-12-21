@@ -1386,6 +1386,9 @@ impl Editor {
             if !stroke.pending.is_empty() && tool == Tool::Eraser {
                 stroke.eraser = true;
             }
+            if let Some(screen) = pointer {
+                self.drawing.pen.select_position(screen);
+            }
             let changed = stroke.paint_samples(&self.doc, point, self.drawing.pen.force(), down);
             if !changed.is_empty() {
                 if !stroke.started {

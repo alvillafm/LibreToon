@@ -109,8 +109,11 @@ fn workspace_modes_keep_independent_sidebar_state_and_reset_all() {
 #[test]
 fn release_identity_uses_the_package_version_everywhere() {
     assert_eq!(env!("CARGO_PKG_VERSION"), "1.2.0");
-    assert_eq!(crate::EDITION, "UI Edition");
-    assert_eq!(crate::application_title(), "LibreToon 1.2.0 · UI Edition");
+    assert_eq!(crate::EDITION, "UI & Workflow Edition");
+    assert_eq!(
+        crate::application_title(),
+        "LibreToon 1.2.0 — UI & Workflow Edition"
+    );
 }
 #[test]
 fn readable_theme_text_keeps_contrast_on_panel_backgrounds() {

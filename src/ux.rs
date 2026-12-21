@@ -412,11 +412,9 @@ impl Editor {
         }
         if let Some(id) = self.doc.layers[self.layer].options.mask_id {
             ui.colored_label(crate::themes::accent(), tr("Editing mask drawing"));
-            if let Some(target) = self
-                .doc
-                .layers
+            if let Some(target) = crate::shape_mask::routing(&self.doc)
                 .iter()
-                .position(|l| l.options.masked_by == Some(id))
+                .position(|ids| ids.contains(&id))
                 && crate::design::button(
                     ui,
                     crate::design::Icon::Layers,

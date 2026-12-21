@@ -1,0 +1,6 @@
+
+ProductName    : LibreToon 1.2.0 — UI & Workflow Edition
+ProductVersion : 1.2.0
+FileVersion    : 1.2.0
+
+

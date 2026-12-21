@@ -54,6 +54,7 @@ class NativePackages(unittest.TestCase):
                     self.assertFalse((contents/"Resources/assets/tools").exists())
                     self.assertTrue((contents/"Info.plist").is_file())
                     info=plistlib.loads((contents/"Info.plist").read_bytes())
+                    self.assertEqual(info["CFBundleGetInfoString"], f"LibreToon {packaging.VERSION} — UI & Workflow Edition")
                     self.assertIn("voice-over",info["NSMicrophoneUsageDescription"])
                 elif args[0] in ("iconutil","ditto","hdiutil"):
                     Path(args[-1]).write_bytes(b"tool output fixture")

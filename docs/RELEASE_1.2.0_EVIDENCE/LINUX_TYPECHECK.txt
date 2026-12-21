@@ -1,0 +1,346 @@
+    Checking rustix v1.1.6
+   Compiling serde_core v1.0.230
+    Checking blocking v1.7.0
+    Checking async-executor v1.14.1
+    Checking async-broadcast v0.7.2
+    Checking ab_glyph v0.2.33
+   Compiling heapless v0.9.4
+    Checking webbrowser v1.2.5
+   Compiling serde_json v1.0.157
+   Compiling libretoon v1.2.0 (C:\Users\alvar\Documents\Codex\2026-10-29\hol\outputs\LibreToon)
+warning: hard linking files in the incremental compilation cache failed. copying files instead. consider moving the cache directory to a file system which supports hard linking in session dir `\\?\C:\Users\alvar\Documents\Codex\2026-10-29\hol\outputs\LibreToon\target\debug\incremental\build_script_build-0c4tpk7og6urv\s-hpah80r62w-0fp8axg-working`
+
+    Checking rstar v0.12.2+libretoon.1 (C:\Users\alvar\Documents\Codex\2026-10-29\hol\outputs\LibreToon\vendor\rstar)
+warning: `libretoon` (build script) generated 1 warning
+    Checking serde v1.0.230
+    Checking uuid v1.29.0
+warning: hiding a lifetime that's elided elsewhere is confusing
+   --> vendor\rstar\src\rtree.rs:297:17
+    |
+297 |     pub fn iter(&self) -> RTreeIterator<T> {
+    |                 ^^^^^     ^^^^^^^^^^^^^^^^ the same lifetime is hidden here
+    |                 |
+    |                 the lifetime is elided here
+    |
+    = help: the same lifetime is referred to in inconsistent ways, making the signature confusing
+    = note: `#[warn(mismatched_lifetime_syntaxes)]` on by default
+help: use `'_` for type paths
+    |
+297 |     pub fn iter(&self) -> RTreeIterator<'_, T> {
+    |                                         +++
+
+warning: hiding a lifetime that's elided elsewhere is confusing
+   --> vendor\rstar\src\rtree.rs:311:21
+    |
+311 |     pub fn iter_mut(&mut self) -> RTreeIteratorMut<T> {
+    |                     ^^^^^^^^^     ^^^^^^^^^^^^^^^^^^^ the same lifetime is hidden here
+    |                     |
+    |                     the lifetime is elided here
+    |
+    = help: the same lifetime is referred to in inconsistent ways, making the signature confusing
+help: use `'_` for type paths
+    |
+311 |     pub fn iter_mut(&mut self) -> RTreeIteratorMut<'_, T> {
+    |                                                    +++
+
+warning: hiding a lifetime that's elided elsewhere is confusing
+   --> vendor\rstar\src\rtree.rs:335:31
+    |
+335 |     pub fn locate_in_envelope(&self, envelope: &T::Envelope) -> LocateInEnvelope<T> {
+    |                               ^^^^^ the lifetime is elided here ^^^^^^^^^^^^^^^^^^^ the same lifetime is hidden here
+    |
+    = help: the same lifetime is referred to in inconsistent ways, making the signature confusing
+help: use `'_` for type paths
+    |
+335 |     pub fn locate_in_envelope(&self, envelope: &T::Envelope) -> LocateInEnvelope<'_, T> {
+    |                                                                                  +++
+
+warning: hiding a lifetime that's elided elsewhere is confusing
+   --> vendor\rstar\src\rtree.rs:340:35
+    |
+340 |     pub fn locate_in_envelope_mut(&mut self, envelope: &T::Envelope) -> LocateInEnvelopeMut<T> {
+    |                                   ^^^^^^^^^ the lifetime is elided here ^^^^^^^^^^^^^^^^^^^^^^ the same lifetime is hidden here
+    |
+    = help: the same lifetime is referred to in inconsistent ways, making the signature confusing
+help: use `'_` for type paths
+    |
+340 |     pub fn locate_in_envelope_mut(&mut self, envelope: &T::Envelope) -> LocateInEnvelopeMut<'_, T> {
+    |                                                                                             +++
+
+warning: hiding a lifetime that's elided elsewhere is confusing
+   --> vendor\rstar\src\rtree.rs:386:18
+    |
+386 |     pub fn drain(&mut self) -> DrainIterator<T, SelectAllFunc, Params> {
+    |                  ^^^^^^^^^     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the same lifetime is hidden here
+    |                  |
+    |                  the lifetime is elided here
+    |
+    = help: the same lifetime is referred to in inconsistent ways, making the signature confusing
+help: use `'_` for type paths
+    |
+386 |     pub fn drain(&mut self) -> DrainIterator<'_, T, SelectAllFunc, Params> {
+    |                                              +++
+
+warning: hiding a lifetime that's elided elsewhere is confusing
+   --> vendor\rstar\src\rtree.rs:392:9
+    |
+392 |         &mut self,
+    |         ^^^^^^^^^ the lifetime is elided here
+393 |         envelope: T::Envelope,
+394 |     ) -> DrainIterator<T, SelectInEnvelopeFunction<T>, Params> {
+    |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the same lifetime is hidden here
+    |
+    = help: the same lifetime is referred to in inconsistent ways, making the signature confusing
+help: use `'_` for type paths
+    |
+394 |     ) -> DrainIterator<'_, T, SelectInEnvelopeFunction<T>, Params> {
+    |                        +++
+
+warning: hiding a lifetime that's elided elsewhere is confusing
+   --> vendor\rstar\src\rtree.rs:435:9
+    |
+435 |         &self,
+    |         ^^^^^ the lifetime is elided here
+436 |         envelope: &T::Envelope,
+437 |     ) -> LocateInEnvelopeIntersecting<T> {
+    |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the same lifetime is hidden here
+    |
+    = help: the same lifetime is referred to in inconsistent ways, making the signature confusing
+help: use `'_` for type paths
+    |
+437 |     ) -> LocateInEnvelopeIntersecting<'_, T> {
+    |                                       +++
+
+warning: hiding a lifetime that's elided elsewhere is confusing
+   --> vendor\rstar\src\rtree.rs:446:9
+    |
+446 |         &mut self,
+    |         ^^^^^^^^^ the lifetime is elided here
+447 |         envelope: &T::Envelope,
+448 |     ) -> LocateInEnvelopeIntersectingMut<T> {
+    |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the same lifetime is hidden here
+    |
+    = help: the same lifetime is referred to in inconsistent ways, making the signature confusing
+help: use `'_` for type paths
+    |
+448 |     ) -> LocateInEnvelopeIntersectingMut<'_, T> {
+    |                                          +++
+
+warning: hiding a lifetime that's elided elsewhere is confusing
+   --> vendor\rstar\src\rtree.rs:495:9
+    |
+495 |         &self,
+    |         ^^^^^ the lifetime is elided here
+496 |         selection_function: S,
+497 |     ) -> SelectionIterator<T, S> {
+    |          ^^^^^^^^^^^^^^^^^^^^^^^ the same lifetime is hidden here
+    |
+    = help: the same lifetime is referred to in inconsistent ways, making the signature confusing
+help: use `'_` for type paths
+    |
+497 |     ) -> SelectionIterator<'_, T, S> {
+    |                            +++
+
+warning: hiding a lifetime that's elided elsewhere is confusing
+   --> vendor\rstar\src\rtree.rs:503:9
+    |
+503 |         &mut self,
+    |         ^^^^^^^^^ the lifetime is elided here
+504 |         selection_function: S,
+505 |     ) -> SelectionIteratorMut<T, S> {
+    |          ^^^^^^^^^^^^^^^^^^^^^^^^^^ the same lifetime is hidden here
+    |
+    = help: the same lifetime is referred to in inconsistent ways, making the signature confusing
+help: use `'_` for type paths
+    |
+505 |     ) -> SelectionIteratorMut<'_, T, S> {
+    |                               +++
+
+warning: hiding a lifetime that's elided elsewhere is confusing
+   --> vendor\rstar\src\rtree.rs:578:45
+    |
+578 |     pub fn drain_with_selection_function<F>(&mut self, function: F) -> DrainIterator<T, F, Params>
+    |                                             ^^^^^^^^^                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^ the same lifetime is hidden here
+    |                                             |
+    |                                             the lifetime is elided here
+    |
+    = help: the same lifetime is referred to in inconsistent ways, making the signature confusing
+help: use `'_` for type paths
+    |
+578 |     pub fn drain_with_selection_function<F>(&mut self, function: F) -> DrainIterator<'_, T, F, Params>
+    |                                                                                      +++
+
+warning: hiding a lifetime that's elided elsewhere is confusing
+   --> vendor\rstar\src\rtree.rs:589:9
+    |
+589 |         &mut self,
+    |         ^^^^^^^^^ the lifetime is elided here
+590 |         envelope: T::Envelope,
+591 |     ) -> DrainIterator<T, SelectInEnvelopeFuncIntersecting<T>, Params> {
+    |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the same lifetime is hidden here
+    |
+    = help: the same lifetime is referred to in inconsistent ways, making the signature confusing
+help: use `'_` for type paths
+    |
+591 |     ) -> DrainIterator<'_, T, SelectInEnvelopeFuncIntersecting<T>, Params> {
+    |                        +++
+
+warning: hiding a lifetime that's elided elsewhere is confusing
+   --> vendor\rstar\src\rtree.rs:658:9
+    |
+658 |         &self,
+    |         ^^^^^ the lifetime is elided here
+659 |         point: &<T::Envelope as Envelope>::Point,
+660 |     ) -> LocateAllAtPoint<T> {
+    |          ^^^^^^^^^^^^^^^^^^^ the same lifetime is hidden here
+    |
+    = help: the same lifetime is referred to in inconsistent ways, making the signature confusing
+help: use `'_` for type paths
+    |
+660 |     ) -> LocateAllAtPoint<'_, T> {
+    |                           +++
+
+warning: hiding a lifetime that's elided elsewhere is confusing
+   --> vendor\rstar\src\rtree.rs:666:9
+    |
+666 |         &mut self,
+    |         ^^^^^^^^^ the lifetime is elided here
+667 |         point: &<T::Envelope as Envelope>::Point,
+668 |     ) -> LocateAllAtPointMut<T> {
+    |          ^^^^^^^^^^^^^^^^^^^^^^ the same lifetime is hidden here
+    |
+    = help: the same lifetime is referred to in inconsistent ways, making the signature confusing
+help: use `'_` for type paths
+    |
+668 |     ) -> LocateAllAtPointMut<'_, T> {
+    |                              +++
+
+warning: hiding a lifetime that's elided elsewhere is confusing
+   --> vendor\rstar\src\rtree.rs:849:9
+    |
+849 |         &self,
+    |         ^^^^^ the lifetime is elided here
+...
+852 |     ) -> LocateWithinDistanceIterator<T> {
+    |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the same lifetime is hidden here
+    |
+    = help: the same lifetime is referred to in inconsistent ways, making the signature confusing
+help: use `'_` for type paths
+    |
+852 |     ) -> LocateWithinDistanceIterator<'_, T> {
+    |                                       +++
+
+warning: hiding a lifetime that's elided elsewhere is confusing
+   --> vendor\rstar\src\rtree.rs:862:9
+    |
+862 |         &mut self,
+    |         ^^^^^^^^^ the lifetime is elided here
+...
+865 |     ) -> DrainIterator<T, SelectWithinDistanceFunction<T>, Params> {
+    |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the same lifetime is hidden here
+    |
+    = help: the same lifetime is referred to in inconsistent ways, making the signature confusing
+help: use `'_` for type paths
+    |
+865 |     ) -> DrainIterator<'_, T, SelectWithinDistanceFunction<T>, Params> {
+    |                        +++
+
+warning: hiding a lifetime that's elided elsewhere is confusing
+   --> vendor\rstar\src\rtree.rs:890:9
+    |
+890 |         &self,
+    |         ^^^^^ the lifetime is elided here
+891 |         query_point: &<T::Envelope as Envelope>::Point,
+892 |     ) -> NearestNeighborIterator<T> {
+    |          ^^^^^^^^^^^^^^^^^^^^^^^^^^ the same lifetime is hidden here
+    |
+    = help: the same lifetime is referred to in inconsistent ways, making the signature confusing
+help: use `'_` for type paths
+    |
+892 |     ) -> NearestNeighborIterator<'_, T> {
+    |                                  +++
+
+warning: hiding a lifetime that's elided elsewhere is confusing
+   --> vendor\rstar\src\rtree.rs:902:9
+    |
+902 |         &self,
+    |         ^^^^^ the lifetime is elided here
+903 |         query_point: &<T::Envelope as Envelope>::Point,
+904 |     ) -> NearestNeighborDistance2Iterator<T> {
+    |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the same lifetime is hidden here
+    |
+    = help: the same lifetime is referred to in inconsistent ways, making the signature confusing
+help: use `'_` for type paths
+    |
+904 |     ) -> NearestNeighborDistance2Iterator<'_, T> {
+    |                                           +++
+
+warning: hiding a lifetime that's elided elsewhere is confusing
+   --> vendor\rstar\src\rtree.rs:913:9
+    |
+913 |         &self,
+    |         ^^^^^ the lifetime is elided here
+914 |         query_point: &<T::Envelope as Envelope>::Point,
+915 |     ) -> NearestNeighborDistance2Iterator<T> {
+    |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the same lifetime is hidden here
+    |
+    = help: the same lifetime is referred to in inconsistent ways, making the signature confusing
+help: use `'_` for type paths
+    |
+915 |     ) -> NearestNeighborDistance2Iterator<'_, T> {
+    |                                           +++
+
+warning: `rstar` (lib) generated 19 warnings (run `cargo fix --lib -p rstar` to apply 19 suggestions)
+    Checking geo-types v0.7.20
+    Checking accesskit v0.25.2
+    Checking enumflags2 v0.7.12
+    Checking zvariant_utils v4.2.0
+    Checking zcheapstr v1.1.0
+    Checking geo v0.33.1
+    Checking accesskit_consumer v0.39.2
+    Checking egui v0.37.0
+    Checking polling v3.11.0
+    Checking wayland-backend v0.3.17
+    Checking gethostname v1.1.0
+    Checking x11rb v0.13.2
+    Checking async-io v2.6.0
+    Checking calloop v0.13.0
+    Checking calloop v0.14.5
+   Compiling zvariant_derive v5.15.1
+    Checking async-signal v0.2.14
+    Checking wayland-client v0.31.15
+    Checking wayland-csd-frame v0.3.0
+    Checking async-process v2.5.0
+   Compiling zvariant v5.15.1
+    Checking wayland-protocols v0.32.13
+    Checking wayland-cursor v0.31.14
+    Checking calloop-wayland-source v0.3.0
+    Checking calloop-wayland-source v0.4.1
+    Checking zbus_names v4.3.5
+    Checking zbus_xml v5.2.1
+   Compiling zbus_macros v5.19.0
+    Checking zbus-lockstep v0.5.2
+   Compiling zbus-lockstep-macros v0.5.2
+    Checking wayland-protocols-wlr v0.3.12
+    Checking wayland-protocols-plasma v0.3.12
+    Checking wayland-protocols-misc v0.3.12
+    Checking wayland-protocols-experimental v20250721.0.1
+    Checking rfd v0.17.2
+    Checking zbus v5.19.0
+    Checking smithay-client-toolkit v0.19.2
+    Checking wl-clipboard-rs v0.9.5
+    Checking smithay-client-toolkit v0.20.0
+    Checking arboard v3.7.0
+    Checking sctk-adwaita v0.10.1
+    Checking smithay-clipboard v0.7.3
+    Checking winit v0.30.13
+    Checking egui-wgpu v0.37.0
+    Checking atspi-common v0.13.0
+    Checking atspi-proxies v0.13.0
+    Checking accesskit_atspi_common v0.21.1
+    Checking atspi v0.29.0
+    Checking accesskit_unix v0.24.1
+    Checking accesskit_winit v0.34.2
+    Checking egui-winit v0.37.0
+    Checking eframe v0.37.0
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 59.21s

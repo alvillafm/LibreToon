@@ -889,7 +889,7 @@ impl Editor {
                         }
                         crate::design::category(ui, "VERSIÓN ACTUAL:");
                         ui.label(format!(
-                            "{} · {}",
+                            "{} — {}",
                             env!("CARGO_PKG_VERSION"),
                             crate::EDITION
                         ));

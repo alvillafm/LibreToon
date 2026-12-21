@@ -240,6 +240,10 @@ impl Remap {
                 );
             }
             layer.options.folder = layer.options.folder.map(|f| mapped(&mut self.folders, f));
+            layer.options.mask_folder = layer
+                .options
+                .mask_folder
+                .map(|f| mapped(&mut self.folders, f));
             layer.frames = layer.frames.iter().map(|frame| self.frame(frame)).collect();
             for object in &mut layer.options.property_channels {
                 object.track = mapped(&mut self.tracks, object.track);
@@ -834,6 +838,45 @@ impl Editor {
 mod tests {
     use super::*;
     use eframe::egui::{self, Pos2, Rect, Vec2};
+    #[test]
+    fn copying_symbol_remaps_group_mask_with_its_folder() {
+        let doc = crate::Document::default();
+        let mut art = doc.layers[0].clone();
+        art.options.folder = Some(11);
+        let mut source = art.clone();
+        source.options.mask_id = Some(31);
+        source.options.mask_folder = Some(11);
+        let symbol = Symbol {
+            id: 22,
+            name: "Masked symbol".into(),
+            layers: vec![art, source].into(),
+            folders: vec![crate::features::Folder {
+                id: 11,
+                name: "Group".into(),
+                parent: None,
+                collapsed: false,
+                timeline_slot: None,
+                transform: Default::default(),
+                range: None,
+                source_shift: 0,
+            }]
+            .into(),
+            mouth_poses: Default::default(),
+            rig: Default::default(),
+            library_folder: None,
+            perspective: Default::default(),
+        };
+        let mut remap = Remap::default();
+        remap.symbols.insert(22, 42);
+        let copy = remap.symbol(&symbol);
+        assert_ne!(copy.folders[0].id, 11);
+        assert_eq!(copy.layers[1].options.mask_folder, Some(copy.folders[0].id));
+        assert_eq!(symbol.layers[1].options.mask_folder, Some(11));
+        let mut target = doc;
+        target.layers = copy.layers;
+        target.extras.folders = copy.folders;
+        assert_eq!(crate::shape_mask::routing(&target)[0], vec![31]);
+    }
     #[test]
     fn copying_ping_pong_frames_preserves_the_return_leg() {
         let mut doc = crate::fresh_document();

@@ -2,6 +2,10 @@
 //! Mouse input remains at full width; no pressure is inferred from speed.
 #[derive(Default)]
 pub struct PenInput {
+    #[cfg(target_os = "linux")]
+    wayland: Option<crate::tablet_wayland::Tablet>,
+    #[cfg(any(target_os = "linux", test))]
+    wayland_feed: crate::tablet_wayland_events::Feed,
     pressure: Option<f32>,
     eraser: bool,
     touch_until: f64,
@@ -12,6 +16,45 @@ pub struct PenInput {
     x11: x11::Tablet,
 }
 impl PenInput {
+    #[cfg(test)]
+    pub fn test_wayland_input(
+        &mut self,
+        raw: &mut eframe::egui::RawInput,
+        actions: &[crate::tablet_wayland_events::Action],
+        zoom: f32,
+    ) {
+        self.wayland_feed.inject(raw, actions, zoom);
+    }
+    #[cfg(target_os = "linux")]
+    pub fn connect_wayland(&mut self, cc: &eframe::CreationContext<'_>) {
+        self.wayland = crate::tablet_wayland::Tablet::new(cc);
+    }
+    #[cfg(target_os = "linux")]
+    pub fn stop_wayland(&mut self) {
+        self.wayland = None;
+    }
+    #[cfg(target_os = "linux")]
+    pub fn wayland_input(&mut self, ctx: &eframe::egui::Context, raw: &mut eframe::egui::RawInput) {
+        if raw.viewport_id != eframe::egui::ViewportId::ROOT {
+            return;
+        }
+        if let Some(tablet) = &self.wayland {
+            let actions = tablet.drain(ctx);
+            self.wayland_feed.modifiers = ctx.input(|i| i.modifiers);
+            self.wayland_feed.inject(raw, &actions, ctx.zoom_factor());
+        }
+    }
+    /// Brush paths call this before sampling a movement. It avoids applying the
+    /// last pressure packet to all coalesced movements in the same UI frame.
+    pub fn select_position(&mut self, screen: eframe::egui::Pos2) {
+        #[cfg(any(target_os = "linux", test))]
+        if let Some(sample) = self.wayland_feed.sample_at(screen) {
+            self.pressure = sample.pressure;
+            self.eraser = sample.eraser;
+        }
+        #[cfg(not(any(target_os = "linux", test)))]
+        let _ = screen;
+    }
     pub fn update(&mut self, ctx: &eframe::egui::Context) {
         let (contact, touch_sample) = ctx.input(|i| {
             let mut touch_sample = None;
@@ -69,6 +112,34 @@ impl PenInput {
         }
         #[cfg(target_os = "linux")]
         {
+            if self.wayland.is_some() {
+                if let Some(sample) = self.wayland_feed.current {
+                    self.pressure = if contact { sample.pressure } else { None };
+                    self.source = Some("Wayland tablet-v2");
+                }
+                self.eraser = contact && self.wayland_feed.current.is_some_and(|s| s.eraser);
+                if self.wayland.as_ref().is_some_and(|t| !t.has_cursor())
+                    && self.wayland_feed.current.is_some()
+                    && ctx.output(|o| o.cursor_icon != eframe::egui::CursorIcon::None)
+                    && let Some(pos) = self.wayland_feed.position()
+                {
+                    let painter = ctx.layer_painter(eframe::egui::LayerId::new(
+                        eframe::egui::Order::Tooltip,
+                        eframe::egui::Id::unique("wayland-pen-cursor"),
+                    ));
+                    painter.circle_stroke(
+                        pos,
+                        4.,
+                        eframe::egui::Stroke::new(3., eframe::egui::Color32::BLACK),
+                    );
+                    painter.circle_stroke(
+                        pos,
+                        4.,
+                        eframe::egui::Stroke::new(1., eframe::egui::Color32::WHITE),
+                    );
+                }
+                return;
+            }
             if !contact {
                 self.x11.release();
             } else {
@@ -520,12 +591,6 @@ pub(crate) fn linux_event_loop<T: 'static>(builder: &mut winit::event_loop::Even
         Ok("x11") if std::env::var_os("DISPLAY").is_some() => {
             builder.with_x11();
         }
-        _ if (std::env::var_os("WAYLAND_DISPLAY").is_some()
-            || std::env::var_os("WAYLAND_SOCKET").is_some())
-            && x11::pressure_device_available() =>
-        {
-            builder.with_x11();
-        }
         _ => {}
     }
 }
@@ -768,10 +833,6 @@ mod x11 {
         fn drop(&mut self) {
             unsafe { (self.close)(self.display) };
         }
-    }
-
-    pub(super) fn pressure_device_available() -> bool {
-        Connection::open().is_some_and(|connection| connection.sample().0)
     }
 
     #[derive(Default)]

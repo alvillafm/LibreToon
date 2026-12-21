@@ -2444,5 +2444,12 @@
   "Nothing to redo": "Nada que rehacer",
   "Select unlocked artwork first": "Selecciona primero un dibujo desbloqueado",
   "Add or select a camera first": "Añade o selecciona primero una cámara",
-  "Select an editable drawing layer first": "Selecciona primero una capa de dibujo editable"
+  "Select an editable drawing layer first": "Selecciona primero una capa de dibujo editable",
+  "Chosen layers": "Capas elegidas",
+  "Missing group": "Grupo no disponible",
+  "Includes subgroups and newly added layers. Other masks remain active.": "Incluye subgrupos y capas que se añadan después. Las demás máscaras siguen activas.",
+  "This layer already uses another mask.": "Esta capa ya utiliza otra máscara.",
+  "Affected layers": "Capas afectadas",
+  "Keep group scope when combining with layers that have their own mask.": "Mantén el alcance de grupo para combinarla con capas que tienen su propia máscara.",
+  "Group": "Grupo"
 }

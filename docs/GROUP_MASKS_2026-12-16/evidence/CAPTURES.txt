@@ -1,0 +1,12 @@
+   Compiling libretoon v1.2.0 (C:\Users\alvar\Documents\Codex\2026-10-29\hol\outputs\LibreToon)
+warning: hard linking files in the incremental compilation cache failed. copying files instead. consider moving the cache directory to a file system which supports hard linking in session dir `\\?\C:\Users\alvar\Documents\Codex\2026-10-29\hol\outputs\LibreToon\target\debug\incremental\libretoon-0bsf9yw9cufpo\s-hp563aib21-0eyiqaz-working`
+
+warning: `libretoon` (bin "libretoon" test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 46s
+     Running unittests src\main.rs (target\debug\deps\libretoon-e5a7dc3b4d5beef4.exe)
+
+running 1 test
+test shape_mask::tests::multi_mask_visual_qa ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 753 filtered out; finished in 5.67s
+

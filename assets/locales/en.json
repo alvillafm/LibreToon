@@ -2444,5 +2444,12 @@
   "Nothing to redo": "Nothing to redo",
   "Select unlocked artwork first": "Select unlocked artwork first",
   "Add or select a camera first": "Add or select a camera first",
-  "Select an editable drawing layer first": "Select an editable drawing layer first"
+  "Select an editable drawing layer first": "Select an editable drawing layer first",
+  "Chosen layers": "Chosen layers",
+  "Missing group": "Missing group",
+  "Includes subgroups and newly added layers. Other masks remain active.": "Includes subgroups and newly added layers. Other masks remain active.",
+  "This layer already uses another mask.": "This layer already uses another mask.",
+  "Affected layers": "Affected layers",
+  "Keep group scope when combining with layers that have their own mask.": "Keep group scope when combining with layers that have their own mask.",
+  "Group": "Group"
 }

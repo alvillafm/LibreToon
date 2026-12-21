@@ -1421,6 +1421,7 @@ impl Editor {
                     world
                 };
                 self.drawing.pressure_curve = self.studio.prefs.vector_pressure_curve;
+                self.drawing.pen.select_position(view.screen(world));
                 self.drawing.start(world, tool);
                 self.draft = Some(Mark {
                     points: vec![[world.x, world.y]].into(),
@@ -1994,6 +1995,7 @@ impl Editor {
                             });
                             let count = samples.len();
                             for (index, screen) in samples.into_iter().enumerate() {
+                                self.drawing.pen.select_position(screen);
                                 let raw = view.world(screen);
                                 let tip = if (released || !primary_down) && index + 1 == count {
                                     raw

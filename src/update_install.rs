@@ -348,6 +348,43 @@ fn replace_path(source: &Path, target: &Path, backup: &Path) -> Result<(), Strin
     Ok(())
 }
 
+fn safe_windows_component(name: &str) -> bool {
+    if name.is_empty()
+        || name == "."
+        || name == ".."
+        || name.trim() != name
+        || name.ends_with('.')
+        || name.encode_utf16().count() > 255
+        || name
+            .chars()
+            .any(|c| c.is_control() || "<>:\"|?*/\\".contains(c))
+    {
+        return false;
+    }
+    // Win32 device aliases also apply with extensions and, for COM/LPT,
+    // superscript digits. Reject before creating any extraction directory.
+    let stem = name
+        .split('.')
+        .next()
+        .unwrap_or("")
+        .trim_end_matches(' ')
+        .to_ascii_uppercase();
+    if matches!(
+        stem.as_str(),
+        "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"
+    ) {
+        return false;
+    }
+    !stem
+        .strip_prefix("COM")
+        .or_else(|| stem.strip_prefix("LPT"))
+        .is_some_and(|suffix| {
+            matches!(
+                suffix,
+                "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"
+            )
+        })
+}
 fn unpack_windows(package: &Path, unpacked: &Path) -> Result<(), String> {
     // Use our existing ZIP/CRC reader instead of depending on PowerShell's
     // module environment. Only regular files below LibreToon/ are materialized.
@@ -364,17 +401,7 @@ fn unpack_windows(package: &Path, unpacked: &Path) -> Result<(), String> {
             .replace('\\', "/");
         let clean = decoded.trim_end_matches('/');
         let parts: Vec<_> = clean.split('/').collect();
-        if parts.first() != Some(&"LibreToon")
-            || parts.iter().any(|s| {
-                s.is_empty()
-                    || *s == "."
-                    || *s == ".."
-                    || s.contains(':')
-                    || s.contains(char::is_control)
-                    || s.trim() != *s
-                    || s.ends_with('.')
-            })
-        {
+        if parts.first() != Some(&"LibreToon") || parts.iter().any(|s| !safe_windows_component(s)) {
             return Err("Unsafe update ZIP path".into());
         }
         if !unique.insert(clean.to_lowercase()) {
@@ -894,6 +921,13 @@ mod tests {
         for (index, names) in [
             vec!["LibreToon/../../outside"],
             vec!["LibreToon/FILE", "LibreToon/file"],
+            vec!["LibreToon/CON.txt"],
+            vec!["LibreToon/sub/NUL"],
+            vec!["LibreToon/COM1.dll"],
+            vec!["LibreToon/LPT¹.txt"],
+            vec!["LibreToon/CONOUT$"],
+            vec!["LibreToon/invalid?.dll"],
+            vec!["LibreToon/trailing./file"],
         ]
         .into_iter()
         .enumerate()

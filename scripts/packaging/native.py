@@ -86,6 +86,8 @@ def check_system_imports(binary):
 
 
 VERSION = tomllib.loads((ROOT / "Cargo.toml").read_text())["package"]["version"]
+EDITION = re.search(r'EDITION: &str = "([^"\n]+)"', (ROOT / "src/release.rs").read_text(encoding="utf-8"))[1]
+RELEASE_TITLE = f"LibreToon {VERSION} — {EDITION}"
 if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:[-.][A-Za-z0-9.-]+)?", VERSION):
     raise RuntimeError("Unsafe package version")
 
@@ -134,6 +136,7 @@ def mac(dest):
             "CFBundleIdentifier": "org.libretoon.app", "CFBundleExecutable": "libretoon",
             "CFBundlePackageType": "APPL", "CFBundleShortVersionString": VERSION,
             "CFBundleVersion": os.environ.get("GITHUB_RUN_NUMBER", "1"),
+            "CFBundleGetInfoString": RELEASE_TITLE,
             "CFBundleIconFile": "LibreToon.icns", "NSHighResolutionCapable": True,
             "LSMinimumSystemVersion": "14.0",
             "NSMicrophoneUsageDescription": "Record voice-over clips in the Storyboard animatic.",

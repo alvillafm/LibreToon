@@ -19,7 +19,7 @@
   </a>
 </p>
 
-**LibreToon 1.2.0 · UI Edition** is a free, open-source 2D animation application built from scratch in **Rust** for **Windows, macOS and Linux**. Draw with vectors or pixels, animate frame by frame, build reusable character rigs, and composite scenes with cameras, lights and effects in one workspace.
+**LibreToon 1.2.0 — UI & Workflow Edition** is a free, open-source 2D animation application built from scratch in **Rust** for **Windows, macOS and Linux**. Draw with vectors or pixels, animate frame by frame, build reusable character rigs, and composite scenes with cameras, lights and effects in one workspace.
 
 <p align="center"><img src="https://i.imgur.com/0qjDPEz.png" width="1050" alt="LibreToon interface"></p>
 
@@ -27,11 +27,11 @@
 
 > LibreToon is our independent reimagining of what an “Animate 2” could have been: a drawing-first animation workflow with its own Rust implementation. Projects use the native `.ltoon` format. FLA import and export exchange supported artwork and animation; compatibility reports identify omissions and approximations. ActionScript is not supported.
 
-[Download LibreToon](https://github.com/alvillafm/LibreToon/releases) · [Read the Wiki](https://alvillafm.github.io/LibreToon/) · [Start the tutorials](manual/learn/index.md) · [1.2.0 UI Edition release notes](docs/RELEASE_NOTES_1.2.0.md)
+[Download LibreToon](https://github.com/alvillafm/LibreToon/releases) · [Read the Wiki](https://alvillafm.github.io/LibreToon/) · [Start the tutorials](manual/learn/index.md) · [1.2.0 UI & Workflow Edition release notes](docs/RELEASE_NOTES_1.2.0.md)
 
-## 1.2.0 · UI Edition
+## 1.2.0 — UI & Workflow Edition
 
-UI Edition completes the interface audit while keeping LibreToon's visual style: a more adaptable workspace, clearer drawing and rigging inspectors, consistent icons, a searchable shortcut catalogue and focused keyboard behavior. Animation, Storyboard and Rigging keep separate panel layouts. Color controls remain visible below the scrolling tool rail, with larger regular buttons and compact sizing on shorter screens.
+UI & Workflow Edition completes the interface audit while keeping LibreToon's visual style: a more adaptable workspace, clearer drawing and rigging inspectors, consistent icons, a searchable shortcut catalogue and focused keyboard behavior. Animation, Storyboard and Rigging keep separate panel layouts. Color controls remain visible below the scrolling tool rail, with larger regular buttons and compact sizing on shorter screens.
 
 Storyboard PDF export now offers a panel range and an actual first-page preview. Draft opacity is adjustable without changing exported animation. Audio tracks support solo alongside mute and editing locks, with the same audible-track policy for playback and export. Library reference analysis runs on demand in the background and enables referenced/unreferenced filters without scanning the project on each search keystroke.
 
@@ -51,10 +51,12 @@ Plan shots, draw an animatic and animate from your sketches in the same project.
 - **Pen, Node, Line and primitive shape tools**, plus text, erasing and Vector Trim.
 - **Fill, Shade and Light brushes** for painting and toon shading, plus canvas pan, zoom and rotation.
 - **Editable Shape Masks** with reveal/hide modes, independent keyframes and shape/motion tween animation.
+- **Shared and group masks:** choose several artwork layers or an entire timeline group, including nested groups and future members. Group masks combine with existing layer masks; links survive timeline reordering.
 - **Independent fill and stroke selection**, object selection, lasso/polygon selection, magic wand, connected-contour selection and clipping masks. Partial selection leaves the source intact until an edit is applied.
 - **Symmetry, mirror, perspective guides, rulers, grids and snapping** for drawing and placement.
 - **RefTool** for floating visual references and color sampling, plus a **poseable 3D mannequin** with joint rotation controls.
 - **Tablet Diagnostics** to inspect pressure, input source and stylus state.
+- **Native Wayland tablet input on Linux** through tablet-v2: pen movement, tip contact, pressure, eraser ends and supported barrel buttons. X11/XWayland remains selectable with `LIBRETOON_LINUX_BACKEND=x11`. GNOME hardware validation is pending; see the [Wayland tablet test checklist](docs/WAYLAND_TABLETS.md).
 
 - **Object / Merge drawing modes** with a visible viewport selector, protected local groups without library assets, and non-destructive per-object opacity, brightness and tint.
 - **Persistent transform percentages**, Object Selection on G, Ctrl/Cmd+0 to fit the stage and Ctrl/Cmd+Shift+P to hide the right panel.

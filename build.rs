@@ -1,8 +1,11 @@
 use std::{env, path::PathBuf, process::Command};
+#[path = "src/release.rs"]
+mod release;
 
 fn main() {
     println!("cargo:rerun-if-changed=assets/libretoon.ico");
     println!("cargo:rerun-if-changed=build.rs");
+    println!("cargo:rerun-if-changed=src/release.rs");
     println!("cargo:rerun-if-env-changed=CARGO_PKG_VERSION");
     if env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows")
         || env::var("CARGO_CFG_TARGET_ENV").as_deref() != Ok("msvc")
@@ -41,6 +44,7 @@ fn main() {
         PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").unwrap()).join("assets/libretoon.ico");
     let script = out.join("icon.rc");
     let version = env::var("CARGO_PKG_VERSION").unwrap();
+    let title = release::application_title();
     let numeric = ["MAJOR", "MINOR", "PATCH"].map(|part| {
         env::var(format!("CARGO_PKG_VERSION_{part}"))
             .unwrap()
@@ -50,7 +54,8 @@ fn main() {
     std::fs::write(
         &script,
         format!(
-            r#"1 ICON "{icon}"
+            r#"#pragma code_page(65001)
+1 ICON "{icon}"
 1 VERSIONINFO
 FILEVERSION {major},{minor},{patch},0
 PRODUCTVERSION {major},{minor},{patch},0
@@ -69,7 +74,7 @@ BEGIN
    VALUE "FileVersion", "{version}\0"
    VALUE "InternalName", "libretoon\0"
    VALUE "OriginalFilename", "libretoon.exe\0"
-   VALUE "ProductName", "LibreToon\0"
+   VALUE "ProductName", "{title}\0"
    VALUE "ProductVersion", "{version}\0"
    VALUE "LegalCopyright", "Copyright (c) 2026 alvillafm\0"
   END

@@ -385,6 +385,7 @@ impl Editor {
         if action == 1
             && ((self.doc.layers.len() == 1
                 && !self.doc.layers[layer].options.animation_track
+                && self.doc.layers[layer].options.mask_id.is_none()
                 && self.doc.layers[layer].options.adjustment.is_none())
                 || self.doc.layers[layer].options.locked)
         {
@@ -1641,6 +1642,7 @@ impl Editor {
                 ui.separator();
                 if !compact { self.timeline_tools_ui(ui); }
                 ui.separator();
+                let mask_routes = crate::shape_mask::routing(&self.doc);
                 let selection_context = (self.layer, self.doc.layers.len(), self.doc.extras.active_scene,
                     self.feature.symbol_stack.last().map(|entry| entry.3));
                 if self.feature.layer_selection.context != Some(selection_context) {
@@ -2026,7 +2028,7 @@ impl Editor {
                                             self.renaming_layer = None;
                                         }
                                     } else {
-                                        let masked = self.doc.layers[l].options.clip || self.doc.layers[l].options.masked_by.is_some() || self.doc.layers[l].options.mask_id.is_some();
+                                        let masked = self.doc.layers[l].options.clip || mask_routes.get(l).is_some_and(|ids| !ids.is_empty()) || self.doc.layers[l].options.mask_id.is_some();
                                         let special = self.doc.layers[l].options.animation_track || crate::post::is_adjustment(&self.doc.layers[l]);
                                         use crate::studio::LayerColor;
                                         let color = self.studio.prefs.layer_color(if self.doc.layers[l].options.animation_track {

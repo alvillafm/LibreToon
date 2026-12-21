@@ -1,0 +1,4 @@
+Linux cross-target Clippy --all-targets: PASS
+Wayland modules: 0 warnings, 0 errors.
+Full application and tests type-checked; not linked or executed on Linux.
+ALSA metadata shim used for this Windows cross-check; see WAYLAND_TABLETS_VALIDATION.md.
