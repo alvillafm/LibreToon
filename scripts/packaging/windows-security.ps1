@@ -8,13 +8,18 @@ New-Item -ItemType Directory -Force $reports | Out-Null
 $report=[ordered]@{status='failed';commit=$env:GITHUB_SHA;timeUtc=[DateTime]::UtcNow.ToString('o');signingMode=$SigningMode;engine=$null;scans=@();files=@();error=$null}
 try {
     $version=(Select-String -LiteralPath "$repo/Cargo.toml" -Pattern '^version = "([^"]+)"').Matches[0].Groups[1].Value
+    $releaseSource=Get-Content -LiteralPath "$repo/src/release.rs" -Raw -Encoding utf8
+    $editionMatch=[regex]::Match($releaseSource, 'EDITION: &str = "([^"\r\n]+)"')
+    if (-not $editionMatch.Success) {throw 'Cannot determine release edition from src/release.rs'}
+    $appProductName="LibreToon $version $([char]0x2014) $($editionMatch.Groups[1].Value)"
     $payload="$repo/work/packages/windows/LibreToon"
     $portable="$repo/dist/LibreToon-$version-Windows-x64-Portable.zip"
     $installer="$repo/dist/LibreToon-$version-Windows-x64-Setup.exe"
     $app="$payload/libretoon.exe"
     foreach ($path in @($app,$portable,$installer)) {if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {throw "Missing package: $path"}}
     foreach ($path in @($app,$installer)) {
-        Assert-DistributionMetadata -Path $path -Version $version
+        $expectedProduct=if ($path -eq $app) {$appProductName} else {'LibreToon'}
+        Assert-DistributionMetadata -Path $path -Version $version -ProductName $expectedProduct
         $sig=Get-DistributionSignature -Path $path -RequireSigned:($SigningMode -eq 'azure')
         $report.files+=@{name=[IO.Path]::GetFileName($path);sha256=(Get-FileHash -LiteralPath $path).Hash.ToLowerInvariant();signature=$sig}
     }

@@ -166,6 +166,27 @@ $blocked=$false;try {Assert-DefenderReady $ready} catch {$blocked=$true};if(-not
 """.replace('MODULE',module)
         subprocess.run(['pwsh','-NoProfile','-NonInteractive','-Command',script],check=True,capture_output=True,text=True)
 
+    @unittest.skipUnless(shutil.which('pwsh'),'PowerShell assertions require Windows/pwsh')
+    def test_windows_product_metadata_is_exact_for_app_and_installer(self):
+        module=str(ROOT/'scripts/packaging/WindowsSecurity.psm1').replace("'","''")
+        script="""
+$ErrorActionPreference='Stop'
+$module=Import-Module 'MODULE' -Force -PassThru
+& $module {
+    foreach ($product in @('LibreToon','LibreToon 1.2.0 — UI & Workflow Edition')) {
+        $valid=@{ProductName=$product;CompanyName='alvillafm';ProductVersion='1.2.0';FileDescription='LibreToon'}
+        Assert-DistributionMetadataInfo -Info ([pscustomobject]$valid) -Version '1.2.0' -ProductName $product
+        foreach ($change in @(@{ProductName='LibreToon Fake'},@{ProductName=''},@{CompanyName='other'},@{ProductVersion='1.1.0'},@{FileDescription=''})) {
+            $bad=$valid.Clone();foreach($key in $change.Keys){$bad[$key]=$change[$key]}
+            $blocked=$false
+            try {Assert-DistributionMetadataInfo -Info ([pscustomobject]$bad) -Version '1.2.0' -ProductName $product} catch {$blocked=$true}
+            if(-not $blocked){throw 'Incorrect product metadata accepted'}
+        }
+    }
+}
+""".replace('MODULE',module)
+        subprocess.run(['pwsh','-NoProfile','-NonInteractive','-Command',script],check=True,capture_output=True,text=True)
+
     def test_workflow_remains_manual_and_uploads_packages_only_after_gates(self):
         source=(ROOT/'.github/workflows/windows.yml').read_text()
         self.assertIn('workflow_dispatch:',source)

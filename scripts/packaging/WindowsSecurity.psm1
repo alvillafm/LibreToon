@@ -19,9 +19,13 @@ function Get-DistributionSignature {
     [pscustomobject]@{status=$sig.Status.ToString();subject=$sig.SignerCertificate.Subject;thumbprint=$sig.SignerCertificate.Thumbprint;timestamped=[bool]$sig.TimeStamperCertificate}
 }
 function Assert-DistributionMetadata {
-    param([string]$Path, [string]$Version)
+    param([string]$Path, [string]$Version, [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string]$ProductName)
     $info = [Diagnostics.FileVersionInfo]::GetVersionInfo($Path)
-    if ($info.ProductName.Trim() -ne 'LibreToon' -or $info.CompanyName.Trim() -ne 'alvillafm' -or $info.ProductVersion.Trim() -ne $Version -or [string]::IsNullOrWhiteSpace($info.FileDescription)) {
+    Assert-DistributionMetadataInfo -Info $info -Path $Path -Version $Version -ProductName $ProductName
+}
+function Assert-DistributionMetadataInfo {
+    param($Info, [string]$Path, [string]$Version, [string]$ProductName)
+    if (([string]$info.ProductName).Trim() -cne $ProductName -or ([string]$info.CompanyName).Trim() -cne 'alvillafm' -or ([string]$info.ProductVersion).Trim() -cne $Version -or [string]::IsNullOrWhiteSpace($info.FileDescription)) {
         throw "Missing/incorrect LibreToon product, publisher or version metadata: $Path"
     }
 }
